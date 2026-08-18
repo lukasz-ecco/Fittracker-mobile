@@ -9,6 +9,9 @@ interface User {
   roles: string[];
   name?: string;
   surrname?: string;
+  firstName?: string;
+  lastName?: string;
+  profilePicture?: string;
   isVerified?: boolean;
 }
 

@@ -34,8 +34,12 @@ export function CustomTabBar({ state, descriptors, navigation }: BottomTabBarPro
             let iconName: keyof typeof Ionicons.glyphMap = 'home';
             if (route.name === 'index') iconName = isFocused ? 'home' : 'home-outline';
             if (route.name === 'workouts') iconName = isFocused ? 'barbell' : 'barbell-outline';
-            if (route.name === 'measurements') iconName = isFocused ? 'body' : 'body-outline';
+            if (route.name === 'trainers') iconName = isFocused ? 'people' : 'people-outline';
+            if (route.name === 'trainees') iconName = isFocused ? 'body' : 'body-outline';
             if (route.name === 'profile') iconName = isFocused ? 'person' : 'person-outline';
+
+            // Nie pokazujemy zakładki, jeśli href jest ukryte (zwraca null w opcjach)
+            if ((options as any).href === null) return null;
 
             return (
               <TabBarItem 
