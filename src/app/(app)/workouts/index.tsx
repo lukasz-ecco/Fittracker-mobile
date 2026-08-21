@@ -1,71 +1,16 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import { View, Text, StyleSheet, FlatList, ActivityIndicator, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { GradientBackground } from '../../../components/ui/GradientBackground';
-import { Card } from '../../../components/ui/Card';
-import { CustomButton } from '../../../components/ui/CustomButton';
-import { useApi } from '../../../hooks/useApi';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-
-export interface Workout {
-  id: number;
-  name: string;
-  date: string;
-  duration: number | null;
-  volume: number | null;
-  notes: string | null;
-}
+import { GradientBackground } from '../../../components/ui/GradientBackground';
+import { CustomButton } from '../../../components/ui/CustomButton';
+import WorkoutListCard from '../../../components/workouts/WorkoutListCard';
+import { useWorkouts } from '../../../hooks/useWorkouts';
 
 export default function WorkoutsScreen() {
   const router = useRouter();
-  const { data: workouts, isLoading, error, execute } = useApi<Workout[]>('/workouts', 'GET');
-
-  useEffect(() => {
-    execute();
-  }, [execute]);
-
-  const formatDate = (dateString: string) => {
-    const date = new Date(dateString);
-    return date.toLocaleDateString('pl-PL', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
-    });
-  };
-
-  const renderWorkoutItem = ({ item }: { item: Workout }) => (
-    <TouchableOpacity 
-      activeOpacity={0.7} 
-      onPress={() => {
-        // Docelowo: nawigacja do szczegółów treningu
-        // router.push(`/workouts/${item.id}`);
-      }}
-    >
-      <Card style={styles.card}>
-        <View style={styles.cardHeader}>
-          <Text style={styles.workoutName}>{item.name}</Text>
-          <Text style={styles.workoutDate}>{formatDate(item.date)}</Text>
-        </View>
-        <View style={styles.cardStats}>
-          {item.duration !== null && (
-            <View style={styles.statItem}>
-              <Ionicons name="time-outline" size={16} color="#9CA3AF" />
-              <Text style={styles.statText}>{item.duration} min</Text>
-            </View>
-          )}
-          {item.volume !== null && (
-            <View style={styles.statItem}>
-              <Ionicons name="barbell-outline" size={16} color="#9CA3AF" />
-              <Text style={styles.statText}>{item.volume} kg</Text>
-            </View>
-          )}
-        </View>
-      </Card>
-    </TouchableOpacity>
-  );
+  const { workouts, isLoading, error, execute } = useWorkouts();
 
   return (
     <GradientBackground>
@@ -94,7 +39,7 @@ export default function WorkoutsScreen() {
           <FlatList
             data={workouts}
             keyExtractor={(item) => item.id.toString()}
-            renderItem={renderWorkoutItem}
+            renderItem={({ item }) => <WorkoutListCard item={item} />}
             contentContainerStyle={styles.listContent}
             style={{ flex: 1 }}
             showsVerticalScrollIndicator={false}
@@ -114,8 +59,7 @@ export default function WorkoutsScreen() {
             style={styles.fab}
             activeOpacity={0.8}
             onPress={() => {
-              // Docelowo: nawigacja do tworzenia nowego treningu
-              // router.push('/workouts/new');
+              router.push('/workouts/new');
             }}
           >
             <Ionicons name="add" size={32} color="#FFFFFF" />
@@ -185,40 +129,6 @@ const styles = StyleSheet.create({
   listContent: {
     paddingHorizontal: 16,
     paddingBottom: 100, // Miejsce na FAB
-  },
-  card: {
-    marginBottom: 12,
-  },
-  cardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: 12,
-  },
-  workoutName: {
-    color: '#F9FAFB',
-    fontSize: 18,
-    fontWeight: '600',
-    flex: 1,
-  },
-  workoutDate: {
-    color: '#9CA3AF',
-    fontSize: 12,
-    marginTop: 2,
-  },
-  cardStats: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  statItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginRight: 16,
-  },
-  statText: {
-    color: '#D1D5DB', // Gray 300
-    fontSize: 14,
-    marginLeft: 6,
   },
   fabContainer: {
     position: 'absolute',

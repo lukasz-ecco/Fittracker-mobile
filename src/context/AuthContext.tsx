@@ -12,6 +12,10 @@ interface User {
   firstName?: string;
   lastName?: string;
   profilePicture?: string;
+  age?: number;
+  gender?: number; // 1 = Male, 2 = Female
+  height?: number;
+  weight?: number;
   isVerified?: boolean;
 }
 
@@ -21,6 +25,7 @@ interface AuthContextType {
   login: (token: string, userData: User) => Promise<void>;
   logout: () => Promise<void>;
   fetchMe: () => Promise<void>;
+  updateUser: (userData: User) => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -62,6 +67,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     router.replace('/(app)/index' as any);
   };
 
+  const updateUser = (userData: User) => {
+    setUser(userData);
+  };
+
   const logout = async () => {
     await SecureStore.deleteItemAsync('jwt_token');
     setUser(null);
@@ -69,7 +78,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, isLoading, login, logout, fetchMe }}>
+    <AuthContext.Provider value={{ user, isLoading, login, logout, fetchMe, updateUser }}>
       {children}
     </AuthContext.Provider>
   );

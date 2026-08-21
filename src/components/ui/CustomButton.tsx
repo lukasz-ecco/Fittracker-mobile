@@ -1,10 +1,11 @@
 import React from 'react';
-import { TouchableOpacity, Text, ActivityIndicator, StyleSheet, TouchableOpacityProps } from 'react-native';
+import { TouchableOpacity, Text, ActivityIndicator, StyleSheet, TouchableOpacityProps, View } from 'react-native';
 
 interface CustomButtonProps extends TouchableOpacityProps {
   title: string;
   isLoading?: boolean;
   variant?: 'primary' | 'secondary' | 'ghost';
+  icon?: React.ReactNode;
 }
 
 export const CustomButton: React.FC<CustomButtonProps> = ({ 
@@ -13,6 +14,7 @@ export const CustomButton: React.FC<CustomButtonProps> = ({
   variant = 'primary', 
   style, 
   disabled,
+  icon,
   ...props 
 }) => {
   return (
@@ -32,17 +34,20 @@ export const CustomButton: React.FC<CustomButtonProps> = ({
       {isLoading ? (
         <ActivityIndicator color={variant === 'primary' ? '#FFF' : '#4F46E5'} />
       ) : (
-        <Text
-          style={[
-            styles.text,
-            variant === 'primary' && styles.primaryText,
-            variant === 'secondary' && styles.secondaryText,
-            variant === 'ghost' && styles.ghostText,
-            disabled && styles.disabledText,
-          ]}
-        >
-          {title}
-        </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
+          {icon && <View style={{ marginRight: 8 }}>{icon}</View>}
+          <Text
+            style={[
+              styles.text,
+              variant === 'primary' && styles.primaryText,
+              variant === 'secondary' && styles.secondaryText,
+              variant === 'ghost' && styles.ghostText,
+              disabled && styles.disabledText,
+            ]}
+          >
+            {title}
+          </Text>
+        </View>
       )}
     </TouchableOpacity>
   );

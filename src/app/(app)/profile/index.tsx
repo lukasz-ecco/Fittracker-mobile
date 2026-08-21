@@ -120,7 +120,7 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     padding: 20,
-    paddingBottom: 40,
+    paddingBottom: 120, // Zwiększono, by nie chowało się pod dolnym menu
   },
   header: {
     alignItems: 'center',

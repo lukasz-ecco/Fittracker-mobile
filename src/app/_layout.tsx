@@ -4,7 +4,7 @@ import { Stack, useRouter, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import { useColorScheme, Platform } from 'react-native';
-import { NavigationBar } from 'expo-navigation-bar';
+import * as NavigationBar from 'expo-navigation-bar';
 
 import { AuthProvider, useAuth } from '../context/AuthContext';
 import { AnimatedSplashOverlay } from '../components/animated-icon';
@@ -56,7 +56,14 @@ export default function RootLayout() {
     if (loaded) {
       SplashScreen.hideAsync();
       if (Platform.OS === 'android') {
-        NavigationBar.setHidden(true);
+        const hideNavBar = async () => {
+          try {
+            await NavigationBar.setVisibilityAsync('hidden');
+          } catch (e) {
+            // Ignore hot-reload lifecycle errors
+          }
+        };
+        hideNavBar();
       }
     }
   }, [loaded]);

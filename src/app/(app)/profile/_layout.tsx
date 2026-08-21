@@ -3,7 +3,17 @@ import { Stack } from 'expo-router';
 
 export default function ProfileLayout() {
   return (
-    <Stack>
+    <Stack
+      screenOptions={{
+        headerStyle: {
+          backgroundColor: '#111827', // Gray 900
+        },
+        headerTintColor: '#F9FAFB', // Gray 50
+        headerTitleStyle: {
+          fontWeight: 'bold',
+        },
+      }}
+    >
       <Stack.Screen 
         name="index" 
         options={{ 

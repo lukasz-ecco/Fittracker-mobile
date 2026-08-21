@@ -6,7 +6,7 @@ import { Platform } from 'react-native';
 // For iOS simulator or web, localhost works fine.
 // In production, this should be an actual domain.
 // const API_URL = 'https://fittracker-api-twojanazwa.loca.lt/api';
-const API_URL = 'https://fittrackerapimobile.loca.lt/api';
+const API_URL = 'http://10.0.0.53/api';
 const apiClient = axios.create({
   baseURL: API_URL,
   headers: {
