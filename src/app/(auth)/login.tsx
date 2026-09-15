@@ -33,7 +33,11 @@ export default function LoginScreen() {
       });
 
       if (response.data && response.data.token) {
-        await login(response.data.token, response.data.user || { id: 0, email, roles: ['ROLE_USER'] });
+        await login(
+          response.data.token,
+          response.data.user || { id: 0, email, roles: ['ROLE_USER'] },
+          response.data.refresh_token
+        );
       } else {
         setError('Nieoczekiwana odpowiedź serwera.');
       }

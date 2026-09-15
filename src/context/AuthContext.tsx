@@ -22,7 +22,7 @@ interface User {
 interface AuthContextType {
   user: User | null;
   isLoading: boolean;
-  login: (token: string, userData: User) => Promise<void>;
+  login: (token: string, userData: User, refreshToken?: string) => Promise<void>;
   logout: () => Promise<void>;
   fetchMe: () => Promise<void>;
   updateUser: (userData: User) => void;
@@ -40,9 +40,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const loadUser = async () => {
     try {
-      const token = await SecureStore.getItemAsync('jwt_token');
+      // Safety timeout in case SecureStore or network hangs on emulator
+      const timeoutPromise = new Promise<null>((resolve) => setTimeout(() => resolve(null), 2500));
+      const tokenPromise = SecureStore.getItemAsync('jwt_token');
+      const token = await Promise.race([tokenPromise, timeoutPromise]);
+
       if (token) {
-        await fetchMe();
+        const fetchTimeout = new Promise<void>((resolve) => setTimeout(() => resolve(), 3000));
+        await Promise.race([fetchMe(), fetchTimeout]);
       }
     } catch (e) {
       console.error('Error loading user from token', e);
@@ -61,8 +66,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const login = async (token: string, userData: User) => {
+  const login = async (token: string, userData: User, refreshToken?: string) => {
     await SecureStore.setItemAsync('jwt_token', token);
+    if (refreshToken) {
+      await SecureStore.setItemAsync('jwt_refresh_token', refreshToken);
+    }
     setUser(userData);
     router.replace('/(app)/index' as any);
   };
@@ -73,6 +81,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = async () => {
     await SecureStore.deleteItemAsync('jwt_token');
+    await SecureStore.deleteItemAsync('jwt_refresh_token');
     setUser(null);
     router.replace('/(auth)/login' as any);
   };

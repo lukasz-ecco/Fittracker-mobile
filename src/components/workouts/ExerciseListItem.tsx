@@ -1,8 +1,10 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Card } from '../ui/Card';
+import { Badge, BadgeVariant } from '../ui/Badge';
 import { Exercise } from '../../types/workout';
+import { getMediaUrl } from '../../utils/media';
 
 interface Props {
   item: Exercise;
@@ -10,13 +12,11 @@ interface Props {
   onToggleSelect: (id: number) => void;
 }
 
-const getDifficultyColor = (diff: number) => {
-  if (diff <= 2) return '#10B981';
-  if (diff <= 4) return '#F59E0B';
-  return '#EF4444';
-};
-
 export default function ExerciseListItem({ item, isSelected, onToggleSelect }: Props) {
+  const gifUrl = getMediaUrl(item.gifUrl);
+  const diffVariant: BadgeVariant =
+    item.difficulty <= 2 ? 'success' : item.difficulty <= 4 ? 'warning' : 'danger';
+
   return (
     <TouchableOpacity
       activeOpacity={0.7}
@@ -24,24 +24,29 @@ export default function ExerciseListItem({ item, isSelected, onToggleSelect }: P
     >
       <Card style={[styles.card, isSelected && styles.cardSelected]}>
         <View style={styles.cardContent}>
-          <View style={styles.textContainer}>
+          {gifUrl ? (
+            <Image
+              source={{ uri: gifUrl }}
+              style={styles.exerciseImage}
+              resizeMode="contain"
+            />
+          ) : (
+            <View style={styles.imagePlaceholder}>
+              <Ionicons name="barbell-outline" size={24} color="#6B7280" />
+            </View>
+          )}
 
+          <View style={styles.textContainer}>
             <View style={styles.cardHeader}>
-              <Text style={styles.exerciseName}>{item.name}</Text>
+              <Text style={styles.exerciseName} numberOfLines={2}>{item.name}</Text>
             </View>
 
             <View style={styles.cardFooter}>
-              <View style={[styles.difficultyBadge, { borderColor: getDifficultyColor(item.difficulty) }]}>
-                <Text style={[styles.difficultyText, { color: getDifficultyColor(item.difficulty) }]}>
-                  Trudność: {item.difficulty}/5
-                </Text>
-              </View>
-              <View style={styles.typeTag}>
-                <Text style={styles.typeText}>{item.type}</Text>
-              </View>
+              <Badge variant={diffVariant} size="sm" label={`Trudność: ${item.difficulty}/5`} />
+              {item.type ? <Badge variant="info" size="sm" label={item.type} /> : null}
             </View>
-
           </View>
+
           <View style={[styles.checkbox, isSelected && styles.checkboxActive]}>
             {isSelected && <Ionicons name="checkmark" size={16} color="#FFFFFF" />}
           </View>
@@ -54,7 +59,7 @@ export default function ExerciseListItem({ item, isSelected, onToggleSelect }: P
 const styles = StyleSheet.create({
   card: {
     marginBottom: 12,
-    padding: 16,
+    padding: 12,
     borderWidth: 1,
     borderColor: 'transparent',
   },
@@ -64,47 +69,43 @@ const styles = StyleSheet.create({
   },
   cardContent: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
   },
-  textContainer: { flex: 1 },
-  exerciseName: {
-    color: '#F9FAFB',
-    fontSize: 16,
-    fontWeight: 'bold',
-    marginBottom: 8,
+  exerciseImage: {
+    width: 60,
+    height: 60,
+    borderRadius: 10,
+    backgroundColor: '#FFFFFF',
+    marginRight: 12,
+  },
+  imagePlaceholder: {
+    width: 60,
+    height: 60,
+    borderRadius: 10,
+    backgroundColor: 'rgba(30, 41, 59, 0.6)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.05)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
+  },
+  textContainer: {
+    flex: 1,
+    marginRight: 8,
   },
   cardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
+    marginBottom: 4,
+  },
+  exerciseName: {
+    color: '#F9FAFB',
+    fontSize: 15,
+    fontWeight: 'bold',
   },
   cardFooter: {
     flexDirection: 'row',
     alignItems: 'center',
     flexWrap: 'wrap',
-    gap: 8,
-  },
-  difficultyBadge: {
-    borderWidth: 1,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 12,
-  },
-  difficultyText: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  typeTag: {
-    backgroundColor: 'rgba(59, 130, 246, 0.2)',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 8,
-  },
-  typeText: {
-    color: '#60A5FA',
-    fontSize: 12,
-    fontWeight: '500',
+    gap: 6,
   },
   checkbox: {
     width: 24,

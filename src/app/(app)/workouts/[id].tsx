@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet, ScrollView, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Keyboard, Alert, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -8,12 +8,84 @@ import { CustomButton } from '../../../components/ui/CustomButton';
 import { WorkoutExercise } from '../../../types/workout';
 import WorkoutExerciseCard from '../../../components/workouts/WorkoutExerciseCard';
 import { useWorkoutDetails } from '../../../hooks/useWorkoutDetails';
+import { useWorkoutTemplates } from '../../../hooks/useWorkoutTemplates';
+
+import apiClient from '../../../api/client';
 
 export default function WorkoutDetailScreen() {
   const { id } = useLocalSearchParams();
   const router = useRouter();
-  
   const { workout, isLoading, error, fetchWorkout, handleAddSet } = useWorkoutDetails(id as string);
+  const { createFromWorkout } = useWorkoutTemplates(false);
+
+  const handleSaveAsTemplate = () => {
+    if (!workout?.id) return;
+    Alert.alert(
+      'Zapisz jako szablon',
+      `Czy chcesz zapisać trening "${workout.name}" jako szablon treningowy do wielokrotnego użytku w planach?`,
+      [
+        { text: 'Anuluj', style: 'cancel' },
+        {
+          text: 'Zapisz',
+          onPress: async () => {
+            const template = await createFromWorkout(workout.id);
+            if (template) {
+              Alert.alert('Sukces', `Szablon "${template.name}" został utworzony i jest dostępny w planach treningowych!`);
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  const handleStartWorkout = async () => {
+    if (!workout?.workoutExercises || workout.workoutExercises.length === 0) {
+      Alert.alert('Brak ćwiczeń', 'Dodaj przynajmniej jedno ćwiczenie przed rozpoczęciem treningu.');
+      return;
+    }
+
+    Keyboard.dismiss(); // Wymusza blur na aktywnym polu tekstowym, co uruchamia zapis
+    await new Promise(resolve => setTimeout(resolve, 200));
+
+    router.push({
+      pathname: '/workouts/active',
+      params: { id: workout.id }
+    });
+  };
+
+  const handleFinishWorkout = () => {
+    Alert.alert(
+      'Zakończ trening',
+      'Czy na pewno chcesz zakończyć ten trening?',
+      [
+        { text: 'Anuluj', style: 'cancel' },
+        {
+          text: 'Zakończ',
+          onPress: async () => {
+            try {
+              const totalVolume = (workout?.workoutExercises || []).reduce((acc, ex) => {
+                return acc + (ex.workoutExerciseSets || []).reduce((setAcc, set) => {
+                  if (set.isCompleted) {
+                    return setAcc + (set.reps || 0) * (set.weight || 0);
+                  }
+                  return setAcc;
+                }, 0);
+              }, 0);
+
+              await apiClient.patch(`/workouts/${workout?.id}`, {
+                status: 'COMPLETED',
+                volume: totalVolume,
+              });
+              fetchWorkout();
+            } catch (e) {
+              console.error(e);
+              Alert.alert('Błąd', 'Nie udało się zakończyć treningu.');
+            }
+          },
+        },
+      ]
+    );
+  };
 
   if (isLoading && !workout) {
     return (
@@ -48,10 +120,25 @@ export default function WorkoutDetailScreen() {
             style={styles.backIcon}
           />
           <Text style={styles.title} numberOfLines={1}>{workout.name}</Text>
-          <View style={{ width: 28 }} />
+          <TouchableOpacity onPress={handleSaveAsTemplate} style={{ padding: 4 }}>
+            <Ionicons name="bookmark-outline" size={24} color="#60A5FA" />
+          </TouchableOpacity>
         </View>
 
         <ScrollView contentContainerStyle={styles.scrollContent}>
+          {workout.status === 'COMPLETED' && (
+            <View style={styles.completedBanner}>
+              <Ionicons name="checkmark-circle" size={28} color="#10B981" />
+              <View style={{ marginLeft: 12, flex: 1 }}>
+                <Text style={styles.completedBannerTitle}>Trening Zakończony (Tylko do podglądu)</Text>
+                <Text style={styles.completedBannerSubtext}>
+                  {workout.duration ? `${workout.duration} min • ` : ''}
+                  {workout.volume !== null ? `${workout.volume} kg objętości` : 'Trening został zaliczony'}
+                </Text>
+              </View>
+            </View>
+          )}
+
           {workout.description ? (
             <Text style={styles.description}>{workout.description}</Text>
           ) : null}
@@ -61,18 +148,46 @@ export default function WorkoutDetailScreen() {
               key={we.id}
               exercise={we}
               index={index}
+              isReadOnly={workout.status === 'COMPLETED'}
               onAddSet={handleAddSet}
               onUpdate={() => fetchWorkout()}
             />
           ))}
 
+          {workout.status !== 'COMPLETED' && (
+            <>
+              <CustomButton 
+                title={workout.status === 'IN_PROGRESS' ? "Wróć do Treningu" : "Rozpocznij trening"}
+                icon={<Ionicons name={workout.status === 'IN_PROGRESS' ? "refresh" : "play"} size={18} color="#FFFFFF" />}
+                onPress={handleStartWorkout}
+                style={{ marginTop: 16, marginBottom: 8 }}
+              />
+              {workout.status === 'IN_PROGRESS' && (
+                <CustomButton 
+                  title="Zakończ trening"
+                  icon={<Ionicons name="checkmark-circle" size={18} color="#FFFFFF" />}
+                  onPress={handleFinishWorkout}
+                  style={{ marginBottom: 8, backgroundColor: '#10B981' }}
+                />
+              )}
+
+              <CustomButton 
+                title="Edytuj ćwiczenia" 
+                onPress={() => {
+                  const selectedIds = workout.workoutExercises.map(we => we.exercise.id).join(',');
+                  router.push(`/workouts/select-exercise?workoutId=${workout.id}&selected=${selectedIds}` as any);
+                }} 
+                style={styles.addExerciseButton}
+                variant="secondary"
+              />
+            </>
+          )}
+
           <CustomButton 
-            title="Edytuj ćwiczenia" 
-            onPress={() => {
-              const selectedIds = workout.workoutExercises.map(we => we.exercise.id).join(',');
-              router.push(`/workouts/select-exercise?workoutId=${workout.id}&selected=${selectedIds}` as any);
-            }} 
-            style={styles.addExerciseButton}
+            title="Zapisz jako szablon"
+            icon={<Ionicons name="bookmark-outline" size={18} color="#60A5FA" />}
+            onPress={handleSaveAsTemplate}
+            style={styles.saveTemplateBtn}
             variant="secondary"
           />
         </ScrollView>
@@ -115,5 +230,31 @@ const styles = StyleSheet.create({
   addExerciseButton: {
     marginTop: 8,
     marginBottom: 24,
+  },
+  completedBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(16, 185, 129, 0.15)',
+    borderWidth: 1,
+    borderColor: 'rgba(16, 185, 129, 0.3)',
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 16,
+  },
+  completedBannerTitle: {
+    color: '#10B981',
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  completedBannerSubtext: {
+    color: '#D1D5DB',
+    fontSize: 13,
+    marginTop: 2,
+  },
+  saveTemplateBtn: {
+    marginTop: 8,
+    marginBottom: 32,
+    borderColor: 'rgba(59, 130, 246, 0.4)',
+    borderWidth: 1,
   },
 });

@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet, FlatList, ActivityIndicator, TextInput, Platform } from 'react-native';
+import { View, Text, StyleSheet, FlatList, ActivityIndicator, TextInput, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -16,12 +16,24 @@ export default function SelectExerciseScreen() {
     searchQuery,
     setSearchQuery,
     selectedIds,
+    exercises,
     isLoading,
+    isLoadingMore,
     error,
-    execute,
-    filteredExercises,
-    toggleSelect
+    fetchExercises,
+    handleEndReached,
+    toggleSelect,
   } = useSelectExercise(workoutId, selected);
+
+  const renderFooter = () => {
+    if (!isLoadingMore) return null;
+    return (
+      <View style={styles.footerLoader}>
+        <ActivityIndicator size="small" color="#3B82F6" />
+        <Text style={styles.footerText}>Ładowanie kolejnych ćwiczeń...</Text>
+      </View>
+    );
+  };
 
   return (
     <GradientBackground>
@@ -46,22 +58,28 @@ export default function SelectExerciseScreen() {
             placeholderTextColor="#9CA3AF"
             value={searchQuery}
             onChangeText={setSearchQuery}
+            autoCorrect={false}
           />
+          {searchQuery.length > 0 && (
+            <TouchableOpacity onPress={() => setSearchQuery('')} style={styles.clearButton}>
+              <Ionicons name="close-circle" size={18} color="#9CA3AF" />
+            </TouchableOpacity>
+          )}
         </View>
 
         {isLoading ? (
           <View style={styles.centerContainer}>
             <ActivityIndicator size="large" color="#3B82F6" />
           </View>
-        ) : error ? (
+        ) : error && exercises.length === 0 ? (
           <View style={styles.centerContainer}>
             <Text style={styles.errorText}>{error}</Text>
-            <CustomButton title="Spróbuj ponownie" onPress={() => execute()} style={{ marginTop: 16 }} />
+            <CustomButton title="Spróbuj ponownie" onPress={fetchExercises} style={{ marginTop: 16 }} />
           </View>
         ) : (
           <FlatList
-            data={filteredExercises}
-            keyExtractor={item => item.id.toString()}
+            data={exercises}
+            keyExtractor={(item) => item.id.toString()}
             renderItem={({ item }) => (
               <ExerciseListItem
                 item={item}
@@ -70,6 +88,15 @@ export default function SelectExerciseScreen() {
               />
             )}
             contentContainerStyle={styles.listContent}
+            onEndReached={handleEndReached}
+            onEndReachedThreshold={0.4}
+            ListFooterComponent={renderFooter}
+            ListEmptyComponent={
+              <View style={styles.centerContainer}>
+                <Ionicons name="search-outline" size={48} color="#4B5563" style={{ marginBottom: 16 }} />
+                <Text style={styles.emptyText}>Nie znaleziono ćwiczeń.</Text>
+              </View>
+            }
           />
         )}
       </SafeAreaView>
@@ -111,6 +138,9 @@ const styles = StyleSheet.create({
     color: '#F9FAFB',
     fontSize: 16,
   },
+  clearButton: {
+    padding: 4,
+  },
   listContent: {
     paddingHorizontal: 20,
     paddingBottom: 200,
@@ -119,6 +149,23 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
+    padding: 20,
   },
   errorText: { color: '#EF4444', textAlign: 'center' },
+  emptyText: {
+    color: '#9CA3AF',
+    fontSize: 16,
+    textAlign: 'center',
+  },
+  footerLoader: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingVertical: 16,
+    gap: 8,
+  },
+  footerText: {
+    color: '#9CA3AF',
+    fontSize: 13,
+  },
 });

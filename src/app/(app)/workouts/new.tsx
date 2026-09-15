@@ -1,46 +1,109 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TextInput, KeyboardAvoidingView, Platform, ScrollView, Alert } from 'react-native';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TextInput,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  ActivityIndicator,
+  TouchableOpacity,
+  Alert,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { GradientBackground } from '../../../components/ui/GradientBackground';
-import { CustomButton } from '../../../components/ui/CustomButton';
-import { useApi } from '../../../hooks/useApi';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Workout } from '../../../types/workout';
+import { GradientBackground } from '../../../components/ui/GradientBackground';
+import { CustomButton } from '../../../components/ui/CustomButton';
+import ExerciseAutocomplete from '../../../components/workouts/ExerciseAutocomplete';
+import WorkoutDraftExerciseItem from '../../../components/workouts/WorkoutDraftExerciseItem';
+import WorkoutTemplatePickerModal from '../../../components/workouts/WorkoutTemplatePickerModal';
+import { useNewWorkout } from '../../../hooks/useNewWorkout';
+import { useWorkoutTemplates } from '../../../hooks/useWorkoutTemplates';
 
 export default function NewWorkoutScreen() {
   const router = useRouter();
+  const [isTemplatePickerVisible, setIsTemplatePickerVisible] = useState(false);
 
-  const defaultName = `Trening - ${new Date().toLocaleDateString('pl-PL')}`;
-  const [name, setName] = useState(defaultName);
-  const [description, setDescription] = useState('');
+  const {
+    name,
+    setName,
+    description,
+    setDescription,
+    exercises,
+    isLoadingHistory,
+    isSubmitting,
+    error,
+    handleAddExercise,
+    handleUpdateNotes,
+    handleAddSet,
+    handleRemoveSet,
+    handleUpdateSet,
+    handleRemoveExercise,
+    handleImportTemplate,
+    handleCreateWorkout,
+  } = useNewWorkout();
 
-  const { execute, isLoading, error } = useApi<Workout>('/workouts', 'POST');
+  const { createTemplate, isLoading: isSavingTemplate } = useWorkoutTemplates(false);
 
-  const handleCreate = async () => {
-    if (!name.trim()) {
-      Alert.alert('Błąd', 'Podaj nazwę treningu.');
+  const handleOpenTemplatePicker = () => setIsTemplatePickerVisible(true);
+
+  const handleStart = async () => {
+    if (exercises.length === 0) {
+      Alert.alert('Brak ćwiczeń', 'Dodaj przynajmniej jedno ćwiczenie przed rozpoczęciem treningu.');
       return;
     }
 
-    try {
-      const payload: any = {
-        name: name.trim(),
-        date: new Date().toISOString()
-      };
-      if (description.trim()) {
-        payload.description = description.trim();
-      }
-
-      const newWorkout = await execute({ data: payload });
-
-      if (newWorkout && newWorkout.id) {
-        router.replace(`/workouts/${newWorkout.id}` as any);
-      }
-    } catch (e) {
-      console.error(e);
-      Alert.alert('Błąd', 'Nie udało się utworzyć treningu.');
+    const created = await handleCreateWorkout();
+    if (created && created.id) {
+      router.replace({
+        pathname: '/workouts/active',
+        params: { id: created.id },
+      } as any);
     }
+  };
+
+  const handleSaveAsTemplate = () => {
+    if (!name.trim()) {
+      Alert.alert('Błąd', 'Podaj nazwę treningu / szablonu.');
+      return;
+    }
+    if (exercises.length === 0) {
+      Alert.alert('Brak ćwiczeń', 'Dodaj przynajmniej jedno ćwiczenie przed zapisaniem szablonu.');
+      return;
+    }
+
+    Alert.alert(
+      'Zapisz jako szablon',
+      `Czy chcesz zapisać ten trening "${name.trim()}" jako szablon treningowy do wielokrotnego użytku w planach?`,
+      [
+        { text: 'Anuluj', style: 'cancel' },
+        {
+          text: 'Zapisz',
+          onPress: async () => {
+            const template = await createTemplate({
+              name: name.trim(),
+              description: description.trim() || undefined,
+              exercises: exercises.map((item, idx) => ({
+                exerciseId: item.exercise.id,
+                orderIndex: idx + 1,
+                notes: item.notes?.trim() || undefined,
+                sets: item.sets.map((s, sIdx) => ({
+                  setNumber: sIdx + 1,
+                  reps: s.reps || 8,
+                  weight: s.weight !== null && s.weight !== undefined ? s.weight : 0,
+                })),
+              })),
+            });
+
+            if (template) {
+              Alert.alert('Sukces', `Szablon "${template.name}" został utworzony i jest dostępny w planach treningowych!`);
+            }
+          },
+        },
+      ]
+    );
   };
 
   return (
@@ -50,6 +113,7 @@ export default function NewWorkoutScreen() {
           style={{ flex: 1 }}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
+          {/* Header */}
           <View style={styles.header}>
             <Ionicons
               name="arrow-back"
@@ -59,10 +123,30 @@ export default function NewWorkoutScreen() {
               style={styles.backIcon}
             />
             <Text style={styles.title}>Nowy Trening</Text>
-            <View style={{ width: 28 }} />
+            <View style={styles.headerActions}>
+              <TouchableOpacity
+                onPress={handleOpenTemplatePicker}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                style={styles.headerActionBtn}
+              >
+                <Ionicons name="folder-open-outline" size={23} color="#93C5FD" />
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={handleSaveAsTemplate}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                disabled={isSavingTemplate || isSubmitting}
+              >
+                <Ionicons name="bookmark-outline" size={23} color="#93C5FD" />
+              </TouchableOpacity>
+            </View>
           </View>
 
-          <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
+          <ScrollView
+            contentContainerStyle={styles.scrollContent}
+            keyboardShouldPersistTaps="handled"
+            nestedScrollEnabled={true}
+          >
+            {/* Workout Name */}
             <View style={styles.formGroup}>
               <Text style={styles.label}>Nazwa treningu</Text>
               <TextInput
@@ -74,32 +158,105 @@ export default function NewWorkoutScreen() {
               />
             </View>
 
+            {/* Workout Notes */}
             <View style={styles.formGroup}>
               <Text style={styles.label}>Notatki (opcjonalnie)</Text>
               <TextInput
                 style={[styles.input, styles.textArea]}
                 value={description}
                 onChangeText={setDescription}
-                placeholder="Dodatkowe informacje..."
+                placeholder="Dodatkowe informacje, założenia..."
                 placeholderTextColor="#6B7280"
                 multiline
-                numberOfLines={4}
+                numberOfLines={3}
                 textAlignVertical="top"
               />
             </View>
 
-            {error ? <Text style={styles.errorText}>{error}</Text> : null}
-          </ScrollView>
+            {/* Exercises Section */}
+            <View style={styles.sectionHeader}>
+              <View style={styles.sectionTitleRow}>
+                <Text style={styles.sectionTitle}>Ćwiczenia w treningu</Text>
+                {exercises.length > 0 ? (
+                  <Text style={styles.exerciseCountText}>
+                    ({exercises.length})
+                  </Text>
+                ) : null}
+              </View>
 
-          <View style={styles.footer}>
+              <TouchableOpacity
+                style={styles.importTemplateBtn}
+                onPress={handleOpenTemplatePicker}
+                activeOpacity={0.7}
+              >
+                <Ionicons name="folder-open-outline" size={15} color="#93C5FD" style={{ marginRight: 5 }} />
+                <Text style={styles.importTemplateBtnText}>Importuj z szablonu</Text>
+              </TouchableOpacity>
+            </View>
+
+            {/* Autocomplete Input */}
+            <ExerciseAutocomplete
+              onSelectExercise={handleAddExercise}
+              disabled={isLoadingHistory || isSubmitting}
+            />
+
+            {isLoadingHistory && (
+              <View style={styles.loadingIndicator}>
+                <ActivityIndicator size="small" color="#3B82F6" />
+                <Text style={styles.loadingText}>Pobieram historię ćwiczenia...</Text>
+              </View>
+            )}
+
+            {/* Draft Exercises List */}
+            {exercises.map((item, index) => (
+              <WorkoutDraftExerciseItem
+                key={`${item.exercise.id}_${index}`}
+                index={index}
+                item={item}
+                onUpdateNotes={(notes) => handleUpdateNotes(index, notes)}
+                onAddSet={() => handleAddSet(index)}
+                onRemoveSet={(setIndex) => handleRemoveSet(index, setIndex)}
+                onUpdateSet={(setIndex, field, value) =>
+                  handleUpdateSet(index, setIndex, field, value)
+                }
+                onRemoveExercise={() => handleRemoveExercise(index)}
+              />
+            ))}
+
+            {error ? <Text style={styles.errorText}>{error}</Text> : null}
+
+            {/* Submit & Template Action Buttons */}
             <CustomButton
               title="Rozpocznij Trening"
-              onPress={handleCreate}
-              isLoading={isLoading}
+              icon={<Ionicons name="play" size={20} color="#FFFFFF" />}
+              onPress={handleStart}
+              isLoading={isSubmitting}
+              size="lg"
+              variant="primary"
+              style={styles.submitButton}
             />
-          </View>
+
+            <CustomButton
+              title="Zapisz jako szablon"
+              icon={<Ionicons name="bookmark-outline" size={18} color="#93C5FD" />}
+              onPress={handleSaveAsTemplate}
+              isLoading={isSavingTemplate}
+              size="lg"
+              variant="secondary"
+              style={styles.templateButton}
+            />
+          </ScrollView>
         </KeyboardAvoidingView>
       </SafeAreaView>
+
+      <WorkoutTemplatePickerModal
+        visible={isTemplatePickerVisible}
+        onClose={() => setIsTemplatePickerVisible(false)}
+        onSelect={(template) => {
+          setIsTemplatePickerVisible(false);
+          handleImportTemplate(template);
+        }}
+      />
     </GradientBackground>
   );
 }
@@ -114,53 +271,108 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 20,
     paddingTop: 10,
-    paddingBottom: 20,
+    paddingBottom: 16,
+  },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  headerActionBtn: {
+    padding: 4,
   },
   backIcon: {
     padding: 4,
   },
   title: {
     color: '#F9FAFB',
-    fontSize: 24,
+    fontSize: 22,
     fontWeight: 'bold',
   },
   scrollContent: {
     paddingHorizontal: 20,
     paddingTop: 10,
-    paddingBottom: 200,
+    paddingBottom: 40,
   },
   formGroup: {
-    marginBottom: 20,
+    marginBottom: 16,
   },
   label: {
-    color: '#D1D5DB', // Gray 300
-    fontSize: 16,
+    color: '#D1D5DB',
+    fontSize: 15,
     marginBottom: 8,
     fontWeight: '500',
   },
   input: {
-    backgroundColor: '#374151', // Gray 700
+    backgroundColor: '#1E293B',
     borderRadius: 12,
-    padding: 16,
+    padding: 14,
     color: '#F9FAFB',
-    fontSize: 16,
+    fontSize: 15,
     borderWidth: 1,
-    borderColor: '#4B5563', // Gray 600
+    borderColor: '#334155',
   },
   textArea: {
-    height: 120,
+    height: 80,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 10,
+    marginTop: 6,
+  },
+  sectionTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  sectionTitle: {
+    color: '#F9FAFB',
+    fontSize: 17,
+    fontWeight: '700',
+  },
+  exerciseCountText: {
+    color: '#9CA3AF',
+    fontSize: 13,
+    fontWeight: '500',
+  },
+  importTemplateBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(59, 130, 246, 0.12)',
+    paddingVertical: 5,
+    paddingHorizontal: 10,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(59, 130, 246, 0.3)',
+  },
+  importTemplateBtnText: {
+    color: '#93C5FD',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  loadingIndicator: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 14,
+    gap: 8,
+  },
+  loadingText: {
+    color: '#9CA3AF',
+    fontSize: 13,
   },
   errorText: {
     color: '#EF4444',
     textAlign: 'center',
     marginTop: 10,
   },
-  footer: {
-    position: 'absolute',
-    bottom: Platform.OS === 'ios' ? 80 : 100,
-    left: 0,
-    right: 0,
-    padding: 20,
-    backgroundColor: 'transparent',
+  submitButton: {
+    marginTop: 24,
+  },
+  templateButton: {
+    marginTop: 12,
+    marginBottom: 80,
   },
 });

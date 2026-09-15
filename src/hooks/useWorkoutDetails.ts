@@ -91,5 +91,6 @@ export function useWorkoutDetails(id: string | string[]) {
     error,
     fetchWorkout,
     handleAddSet,
+    setData,
   };
 }

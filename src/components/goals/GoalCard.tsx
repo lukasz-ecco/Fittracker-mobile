@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { Badge, BadgeVariant } from '../ui/Badge';
 import { TrainingGoal } from '../../types/goal';
 
 interface Props {
@@ -19,12 +20,12 @@ export default function GoalCard({ goal, onEdit, onDelete }: Props) {
     }
   };
 
-  const getFitnessLevelColor = (level: number) => {
+  const getFitnessLevelVariant = (level: number): BadgeVariant => {
     switch (level) {
-      case 1: return '#10B981'; // Emerald
-      case 2: return '#F59E0B'; // Amber
-      case 3: return '#EF4444'; // Red
-      default: return '#9CA3AF';
+      case 1: return 'success';
+      case 2: return 'warning';
+      case 3: return 'danger';
+      default: return 'neutral';
     }
   };
 
@@ -42,10 +43,12 @@ export default function GoalCard({ goal, onEdit, onDelete }: Props) {
         </View>
       </View>
 
-      <View style={styles.levelBadge}>
-        <View style={[styles.levelDot, { backgroundColor: getFitnessLevelColor(goal.fitnessLevel) }]} />
-        <Text style={styles.levelText}>{getFitnessLevelText(goal.fitnessLevel)}</Text>
-      </View>
+      <Badge
+        variant={getFitnessLevelVariant(goal.fitnessLevel)}
+        size="md"
+        label={getFitnessLevelText(goal.fitnessLevel)}
+        style={{ marginBottom: 12 }}
+      />
 
       {goal.notes && (
         <View style={styles.notesContainer}>
@@ -75,27 +78,6 @@ const styles = StyleSheet.create({
     color: '#F9FAFB',
     fontSize: 20,
     fontWeight: 'bold',
-  },
-  levelBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#1F2937',
-    alignSelf: 'flex-start',
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    borderRadius: 20,
-    marginBottom: 12,
-  },
-  levelDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    marginRight: 8,
-  },
-  levelText: {
-    color: '#D1D5DB',
-    fontSize: 13,
-    fontWeight: '600',
   },
   notesContainer: {
     marginTop: 8,

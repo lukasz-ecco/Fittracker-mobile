@@ -2,8 +2,9 @@ import { useEffect } from 'react';
 import { useApi } from './useApi';
 import { Workout } from '../types/workout';
 
-export function useWorkouts() {
-  const { data: workouts, isLoading, error, execute } = useApi<Workout[]>('/workouts', 'GET');
+export function useWorkouts(status?: string) {
+  const endpoint = status ? `/workouts?status=${status}` : '/workouts';
+  const { data: workouts, isLoading, error, execute } = useApi<Workout[]>(endpoint, 'GET');
 
   useEffect(() => {
     execute();

@@ -1,16 +1,21 @@
 import React from 'react';
 import { View, StyleSheet, TouchableOpacity, Dimensions } from 'react-native';
-import { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import Animated, { useAnimatedStyle, withSpring } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
+
+interface CustomTabBarProps {
+  state: any;
+  descriptors: any;
+  navigation: any;
+}
 
 const { width } = Dimensions.get('window');
 
 const TAB_BAR_WIDTH = width * 0.9;
 const TAB_ITEM_WIDTH = TAB_BAR_WIDTH / 4;
 
-export function CustomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
+export function CustomTabBar({ state, descriptors, navigation }: CustomTabBarProps) {
   return (
     <View style={styles.container}>
       <BlurView intensity={30} tint="dark" style={styles.blurView}>

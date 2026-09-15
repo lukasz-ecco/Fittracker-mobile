@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { Card } from '../ui/Card';
+import { Badge } from '../ui/Badge';
 import { Workout } from '../../types/workout';
 
 interface Props {
@@ -23,6 +24,8 @@ const formatDate = (dateString: string | null) => {
 
 export default function WorkoutListCard({ item }: Props) {
   const router = useRouter();
+  const isCompleted = item.status === 'COMPLETED';
+  const isInProgress = item.status === 'IN_PROGRESS';
 
   return (
     <TouchableOpacity 
@@ -31,10 +34,33 @@ export default function WorkoutListCard({ item }: Props) {
         router.push(`/workouts/${item.id}` as any);
       }}
     >
-      <Card style={styles.card}>
+      <Card style={[styles.card, isCompleted && styles.completedCard, isInProgress && styles.inProgressCard]}>
         <View style={styles.cardHeader}>
-          <Text style={styles.workoutName}>{item.name}</Text>
-          <Text style={styles.workoutDate}>{formatDate(item.date)}</Text>
+          <View style={{ flex: 1, marginRight: 8 }}>
+            <Text style={styles.workoutName} numberOfLines={1}>{item.name}</Text>
+            <Text style={styles.workoutDate}>{formatDate(item.date)}</Text>
+          </View>
+          {isCompleted ? (
+            <Badge
+              variant="success"
+              size="sm"
+              icon={<Ionicons name="checkmark-circle" size={13} color="#10B981" />}
+              label="Zakończony"
+            />
+          ) : isInProgress ? (
+            <Badge
+              variant="info"
+              size="sm"
+              icon={<Ionicons name="flash" size={13} color="#3B82F6" />}
+              label="W trakcie"
+            />
+          ) : (
+            <Badge
+              variant="neutral"
+              size="sm"
+              label="Nowy"
+            />
+          )}
         </View>
         <View style={styles.cardStats}>
           {item.duration !== null && (
@@ -59,17 +85,24 @@ const styles = StyleSheet.create({
   card: {
     marginBottom: 12,
   },
+  completedCard: {
+    borderLeftWidth: 4,
+    borderLeftColor: '#10B981',
+  },
+  inProgressCard: {
+    borderLeftWidth: 4,
+    borderLeftColor: '#3B82F6',
+  },
   cardHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     marginBottom: 12,
   },
   workoutName: {
     color: '#F9FAFB',
     fontSize: 18,
     fontWeight: '600',
-    flex: 1,
   },
   workoutDate: {
     color: '#9CA3AF',

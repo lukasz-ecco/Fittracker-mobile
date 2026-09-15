@@ -7,35 +7,62 @@ import { WorkoutExerciseSet } from '../../types/workout';
 interface SetRowProps {
   set: WorkoutExerciseSet & { localId?: number };
   onUpdate: () => void;
+  isReadOnly?: boolean;
 }
 
-export default function SetRow({ set, onUpdate }: SetRowProps) {
+export default function SetRow({ set, onUpdate, isReadOnly = false }: SetRowProps) {
   const [weight, setWeight] = useState(set.weight.toString());
   const [reps, setReps] = useState(set.reps.toString());
-  const [isCompleted, setIsCompleted] = useState(set.isCompleted);
+  const [pendingSave, setPendingSave] = useState(false);
 
-  const handleSave = async (completedStatus?: boolean) => {
+  const handleSave = async () => {
+    if (isReadOnly) return;
     if (set.id < 0) {
-      // Jeśli ID jest tymczasowe (API jeszcze nie odpowiedziało), nie wysyłamy patcha.
+      // Jeśli ID jest tymczasowe (API jeszcze nie odpowiedziało), oznaczamy jako oczekujące
+      setPendingSave(true);
       return;
     }
-
-    const finalCompleted = completedStatus !== undefined ? completedStatus : isCompleted;
-    if (completedStatus !== undefined) setIsCompleted(completedStatus);
 
     try {
       await apiClient.patch(`/workouts/sets/${set.id}`, {
         weight: parseFloat(weight) || 0,
         reps: parseInt(reps, 10) || 0,
-        isCompleted: finalCompleted
       });
+      setPendingSave(false);
     } catch (e) {
       console.error(e);
     }
   };
 
+  React.useEffect(() => {
+    if (!isReadOnly && set.id > 0 && pendingSave) {
+      handleSave();
+    }
+  }, [set.id, isReadOnly]);
+
+  if (isReadOnly) {
+    return (
+      <View style={[styles.setRow, styles.readOnlyRow]}>
+        <Text style={styles.setText}>{set.setNumber}</Text>
+        <View style={styles.readOnlyBox}>
+          <Text style={styles.readOnlyText}>{set.weight} kg</Text>
+        </View>
+        <View style={styles.readOnlyBox}>
+          <Text style={styles.readOnlyText}>{set.reps}</Text>
+        </View>
+        <View style={styles.statusBox}>
+          {set.isCompleted ? (
+            <Ionicons name="checkmark-circle" size={20} color="#10B981" />
+          ) : (
+            <Ionicons name="remove-circle-outline" size={20} color="#64748B" />
+          )}
+        </View>
+      </View>
+    );
+  }
+
   return (
-    <View style={[styles.setRow, isCompleted && styles.setRowCompleted]}>
+    <View style={styles.setRow}>
       <Text style={styles.setText}>{set.setNumber}</Text>
       <TextInput 
         style={styles.setInput}
@@ -55,12 +82,7 @@ export default function SetRow({ set, onUpdate }: SetRowProps) {
         placeholder="0"
         placeholderTextColor="#9CA3AF"
       />
-      <TouchableOpacity 
-        style={[styles.checkButton, isCompleted && styles.checkButtonActive]}
-        onPress={() => handleSave(!isCompleted)}
-      >
-        <Ionicons name="checkmark" size={20} color={isCompleted ? "#fff" : "#9CA3AF"} />
-      </TouchableOpacity>
+      <View style={{ width: 32 }} />
     </View>
   );
 }
@@ -75,10 +97,9 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     marginBottom: 8,
   },
-  setRowCompleted: {
-    backgroundColor: 'rgba(16, 185, 129, 0.1)',
-    borderWidth: 1,
-    borderColor: 'rgba(16, 185, 129, 0.3)',
+  readOnlyRow: {
+    backgroundColor: '#1E293B',
+    opacity: 0.95,
   },
   setText: {
     color: '#F8FAFC',
@@ -98,18 +119,24 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#334155',
   },
-  checkButton: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+  readOnlyBox: {
     backgroundColor: '#0F172A',
-    justifyContent: 'center',
+    borderRadius: 8,
+    paddingVertical: 8,
+    width: 75,
     alignItems: 'center',
+    justifyContent: 'center',
     borderWidth: 1,
     borderColor: '#334155',
   },
-  checkButtonActive: {
-    backgroundColor: '#10B981',
-    borderColor: '#10B981',
+  readOnlyText: {
+    color: '#F8FAFC',
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  statusBox: {
+    width: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

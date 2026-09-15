@@ -1,7 +1,10 @@
 import React from 'react';
-import { View, Text, StyleSheet, Image } from 'react-native';
+import { View, Text, StyleSheet, Image, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 import { Card } from '../ui/Card';
+import { CustomButton } from '../ui/CustomButton';
+import { Badge } from '../ui/Badge';
 import apiClient from '../../api/client';
 import { Connection } from '../../types/connection';
 
@@ -11,6 +14,7 @@ interface Props {
 }
 
 export default function ConnectionCard({ item, role }: Props) {
+  const router = useRouter();
   const displayUser = role === 'trainer' ? item.trainer : item.trainee;
   
   const displayName = (displayUser?.name && displayUser?.surrname)
@@ -24,6 +28,11 @@ export default function ConnectionCard({ item, role }: Props) {
         ? displayUser.profilePicture 
         : `${apiClient.defaults.baseURL?.replace('/api', '')}/uploads/avatars/${displayUser.profilePicture}`)
     : null;
+
+  const statusVariant =
+    item.status === 'ACCEPTED' ? 'success' : item.status === 'PENDING' ? 'warning' : 'danger';
+  const statusLabel =
+    item.status === 'ACCEPTED' ? 'Aktywny' : item.status === 'PENDING' ? 'Oczekujący' : 'Odrzucony';
 
   return (
     <Card style={styles.card}>
@@ -44,18 +53,35 @@ export default function ConnectionCard({ item, role }: Props) {
             <Text style={styles.userRole}>{role === 'trainer' ? 'Trener' : 'Podopieczny'}</Text>
           </View>
         </View>
-        <View style={styles.statusBadge}>
-          <Text style={styles.statusText}>
-            {item.status === 'ACCEPTED' ? 'Aktywny' : item.status === 'PENDING' ? 'Oczekujący' : 'Odrzucony'}
-          </Text>
-        </View>
+        <Badge variant={statusVariant} size="sm" label={statusLabel} />
       </View>
       
       {role === 'trainer' && item.isMain && (
-        <View style={styles.mainBadge}>
-          <Ionicons name="star" size={14} color="#F59E0B" />
-          <Text style={styles.mainText}>Główny trener</Text>
+        <View style={styles.mainBadgeWrapper}>
+          <Badge
+            variant="warning"
+            size="sm"
+            icon={<Ionicons name="star" size={13} color="#F59E0B" />}
+            label="Główny trener"
+          />
         </View>
+      )}
+
+      {role === 'trainee' && item.status === 'ACCEPTED' && (
+        <CustomButton
+          variant="outline"
+          size="sm"
+          icon={<Ionicons name="calendar-outline" size={15} color="#3B82F6" />}
+          iconPosition="left"
+          title="Ułóż plan treningowy dla podopiecznego"
+          onPress={() =>
+            router.push({
+              pathname: '/plans/new',
+              params: { traineeId: item.trainee.id.toString() },
+            } as any)
+          }
+          style={{ marginTop: 12 }}
+        />
       )}
     </Card>
   );
@@ -94,31 +120,10 @@ const styles = StyleSheet.create({
     fontSize: 12,
     marginTop: 2,
   },
-  statusBadge: {
-    backgroundColor: 'rgba(16, 185, 129, 0.1)',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: 'rgba(16, 185, 129, 0.3)',
-  },
-  statusText: {
-    color: '#10B981',
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  mainBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  mainBadgeWrapper: {
     marginTop: 12,
-    paddingTop: 12,
+    paddingTop: 10,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.1)',
-  },
-  mainText: {
-    color: '#F59E0B',
-    fontSize: 12,
-    fontWeight: '600',
-    marginLeft: 4,
+    borderTopColor: 'rgba(255, 255, 255, 0.08)',
   },
 });
