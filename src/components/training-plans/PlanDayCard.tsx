@@ -6,6 +6,7 @@ import { Card } from '../ui/Card';
 import { CustomButton } from '../ui/CustomButton';
 import { Badge } from '../ui/Badge';
 import { FullWorkout } from '../../types/workout';
+import { ActivityType, ACTIVITY_LABELS, ACTIVITY_ICONS } from '../../types/trainingPlan';
 
 interface Props {
   workout: FullWorkout;
@@ -20,6 +21,9 @@ export default function PlanDayCard({ workout, dayIndex, isReadOnly, onEdit }: P
   const isRest = workout.isRestDay;
   const dayNumber = workout.dayNumber || dayIndex + 1;
   const exerciseCount = workout.workoutExercises ? workout.workoutExercises.length : 0;
+  const actType = (workout.activityType as ActivityType) || (isRest ? 'FULL_REST' : 'WORKOUT');
+  const isActiveRecovery = isRest && actType !== 'FULL_REST';
+  const iconName = (ACTIVITY_ICONS[actType] || (isRest ? 'leaf' : 'barbell')) as any;
 
   const handleEdit = () => {
     if (onEdit) {
@@ -31,19 +35,52 @@ export default function PlanDayCard({ workout, dayIndex, isReadOnly, onEdit }: P
 
   if (isRest) {
     return (
-      <Card style={styles.restCard}>
+      <Card style={[styles.restCard, isActiveRecovery && styles.activeRecoveryCard]}>
         <View style={styles.headerRow}>
           <View style={styles.titleContainer}>
-            <View style={styles.restIconCircle}>
-              <Ionicons name="leaf" size={18} color="#10B981" />
+            <View
+              style={[
+                styles.iconCircle,
+                isActiveRecovery ? styles.activeRecoveryIconCircle : styles.restIconCircle,
+              ]}
+            >
+              <Ionicons
+                name={iconName}
+                size={18}
+                color={isActiveRecovery ? '#F59E0B' : '#10B981'}
+              />
             </View>
-            <View>
+            <View style={{ flex: 1 }}>
               <Text style={styles.dayLabel}>Dzień {dayNumber}</Text>
-              <Text style={styles.restTitle}>{workout.name || 'Dzień regeneracji'}</Text>
+              <Text style={styles.restTitle}>
+                {workout.name || (isActiveRecovery ? ACTIVITY_LABELS[actType] : 'Dzień regeneracji')}
+              </Text>
             </View>
           </View>
-          <Badge variant="success" size="sm" label="REST DAY" />
+          <Badge
+            variant={isActiveRecovery ? 'warning' : 'success'}
+            size="sm"
+            label={isActiveRecovery ? ACTIVITY_LABELS[actType] : 'REST DAY'}
+          />
         </View>
+
+        {/* Metryki lekkiej aktywności */}
+        {isActiveRecovery && (workout.plannedDurationMinutes || workout.plannedDistanceKm) && (
+          <View style={styles.metaRow}>
+            {workout.plannedDurationMinutes && (
+              <View style={styles.metaChip}>
+                <Ionicons name="time-outline" size={13} color="#D1D5DB" style={{ marginRight: 4 }} />
+                <Text style={styles.metaChipText}>{workout.plannedDurationMinutes} min</Text>
+              </View>
+            )}
+            {workout.plannedDistanceKm && (
+              <View style={styles.metaChip}>
+                <Ionicons name="navigate-outline" size={13} color="#D1D5DB" style={{ marginRight: 4 }} />
+                <Text style={styles.metaChipText}>{workout.plannedDistanceKm} km</Text>
+              </View>
+            )}
+          </View>
+        )}
 
         {workout.description ? (
           <View style={styles.notesContainer}>
@@ -51,7 +88,11 @@ export default function PlanDayCard({ workout, dayIndex, isReadOnly, onEdit }: P
             <Text style={styles.notesText}>{workout.description}</Text>
           </View>
         ) : (
-          <Text style={styles.defaultRestHint}>Zregeneruj siły, zadbaj o sen, nawodnienie i lekką aktywność.</Text>
+          <Text style={styles.defaultRestHint}>
+            {isActiveRecovery
+              ? 'Lekka aktywność wspierająca regenerację i przepływ krwi.'
+              : 'Zregeneruj siły, zadbaj o sen, nawodnienie i pełny wypoczynek.'}
+          </Text>
         )}
 
         {!isReadOnly && (
@@ -59,10 +100,10 @@ export default function PlanDayCard({ workout, dayIndex, isReadOnly, onEdit }: P
             <CustomButton
               variant="outline"
               size="sm"
-              icon={<Ionicons name="create-outline" size={14} color="#10B981" />}
+              icon={<Ionicons name="create-outline" size={14} color={isActiveRecovery ? '#F59E0B' : '#10B981'} />}
               title="Edytuj dzień"
-              textStyle={{ color: '#10B981' }}
-              style={{ borderColor: 'rgba(16, 185, 129, 0.3)' }}
+              textStyle={{ color: isActiveRecovery ? '#F59E0B' : '#10B981' }}
+              style={{ borderColor: isActiveRecovery ? 'rgba(245, 158, 11, 0.3)' : 'rgba(16, 185, 129, 0.3)' }}
               onPress={handleEdit}
             />
           </View>
@@ -78,7 +119,7 @@ export default function PlanDayCard({ workout, dayIndex, isReadOnly, onEdit }: P
           <View style={styles.workoutIconCircle}>
             <Ionicons name="barbell" size={18} color="#3B82F6" />
           </View>
-          <View>
+          <View style={{ flex: 1 }}>
             <Text style={styles.dayLabel}>Dzień {dayNumber}</Text>
             <Text style={styles.workoutTitle}>{workout.name}</Text>
           </View>
@@ -156,6 +197,10 @@ const styles = StyleSheet.create({
     borderLeftColor: '#10B981',
     backgroundColor: 'rgba(16, 185, 129, 0.05)',
   },
+  activeRecoveryCard: {
+    borderLeftColor: '#F59E0B',
+    backgroundColor: 'rgba(245, 158, 11, 0.05)',
+  },
   workoutCard: {
     marginBottom: 12,
     padding: 16,
@@ -173,14 +218,19 @@ const styles = StyleSheet.create({
     flex: 1,
     marginRight: 8,
   },
-  restIconCircle: {
+  iconCircle: {
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: 'rgba(16, 185, 129, 0.2)',
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 12,
+  },
+  restIconCircle: {
+    backgroundColor: 'rgba(16, 185, 129, 0.2)',
+  },
+  activeRecoveryIconCircle: {
+    backgroundColor: 'rgba(245, 158, 11, 0.2)',
   },
   workoutIconCircle: {
     width: 36,
@@ -206,6 +256,24 @@ const styles = StyleSheet.create({
     color: '#F9FAFB',
     fontSize: 16,
     fontWeight: '700',
+  },
+  metaRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 10,
+  },
+  metaChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(55, 65, 81, 0.6)',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+  },
+  metaChipText: {
+    fontSize: 12,
+    color: '#E5E7EB',
+    fontWeight: '600',
   },
   notesContainer: {
     flexDirection: 'row',

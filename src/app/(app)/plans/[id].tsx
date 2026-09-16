@@ -17,6 +17,7 @@ import { Badge } from '../../../components/ui/Badge';
 import PlanDayCard from '../../../components/training-plans/PlanDayCard';
 import AddDayModal from '../../../components/training-plans/AddDayModal';
 import EditDayModal from '../../../components/training-plans/EditDayModal';
+import { RestBetweenWorkoutsIndicator } from '../../../components/training-plans/RestBetweenWorkoutsIndicator';
 import { useTrainingPlans } from '../../../hooks/useTrainingPlans';
 import { useWorkoutTemplates } from '../../../hooks/useWorkoutTemplates';
 import { TrainingPlan, PlanDayInput } from '../../../types/trainingPlan';
@@ -93,7 +94,16 @@ export default function PlanDetailsScreen() {
 
   const handleSaveDayEdit = async (
     workoutId: number,
-    data: { name: string; description?: string; templateId?: number; syncWithTemplate?: boolean }
+    data: {
+      name: string;
+      description?: string;
+      templateId?: number;
+      syncWithTemplate?: boolean;
+      activityType?: string;
+      plannedDurationMinutes?: number;
+      plannedDistanceKm?: number;
+      isRestDay?: boolean;
+    }
   ) => {
     await apiClient.patch(`/training-plans/workouts/${workoutId}`, data);
     await loadPlan();
@@ -165,15 +175,21 @@ export default function PlanDetailsScreen() {
             <View style={styles.infoHeader}>
               <View style={styles.titleArea}>
                 <Text style={styles.planTitle}>{plan.name}</Text>
-                {trainerName && (
+                <View style={{ flexDirection: 'row', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
                   <Badge
                     variant="info"
                     size="sm"
-                    icon={<Ionicons name="shield-checkmark" size={13} color="#60A5FA" />}
-                    label={`Ułożony przez: ${trainerName}`}
-                    style={{ marginTop: 6 }}
+                    label={`Cykl: ${plan.cycleDays || 7} dni`}
                   />
-                )}
+                  {trainerName && (
+                    <Badge
+                      variant="purple"
+                      size="sm"
+                      icon={<Ionicons name="shield-checkmark" size={13} color="#C084FC" />}
+                      label={`Trener: ${trainerName}`}
+                    />
+                  )}
+                </View>
               </View>
 
               {plan.isActive ? (
@@ -198,16 +214,27 @@ export default function PlanDetailsScreen() {
             {plan.description ? <Text style={styles.planDescription}>{plan.description}</Text> : null}
           </View>
 
+          {/* Podsumowanie przerw w cyklu */}
+          <RestBetweenWorkoutsIndicator
+            cycleDays={plan.cycleDays || 7}
+            days={(plan.workouts || []).map((w) => ({
+              dayNumber: w.dayNumber || 1,
+              name: w.name,
+              isRestDay: w.isRestDay,
+              activityType: (w.activityType as any) || (w.isRestDay ? 'FULL_REST' : 'WORKOUT'),
+            }))}
+          />
+
           {/* Dni w cyklu */}
           <View style={styles.daysHeader}>
             <Text style={styles.sectionTitle}>
-              Dni w cyklu ({plan.workouts ? plan.workouts.length : 0})
+              Rozpiska cyklu ({plan.workouts ? plan.workouts.length : 0} pozycji)
             </Text>
             <CustomButton
               variant="outline"
               size="sm"
               icon={<Ionicons name="add" size={16} color="#3B82F6" />}
-              title="Dodaj dzień"
+              title="Dodaj do cyklu"
               onPress={() => setIsModalVisible(true)}
             />
           </View>
@@ -296,7 +323,7 @@ const styles = StyleSheet.create({
   scrollView: { flex: 1 },
   scrollContent: {
     paddingHorizontal: 16,
-    paddingBottom: 40,
+    paddingBottom: 110,
   },
   infoCard: {
     backgroundColor: '#1E293B',

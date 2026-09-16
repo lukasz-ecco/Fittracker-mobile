@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
 import {
   View,
   Text,
@@ -6,15 +6,16 @@ import {
   ScrollView,
   TextInput,
   TouchableOpacity,
-  Switch,
   Alert,
-  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { GradientBackground } from '../../../components/ui/GradientBackground';
 import { CustomButton } from '../../../components/ui/CustomButton';
+import { CycleLengthSelector } from '../../../components/training-plans/CycleLengthSelector';
+import { RestBetweenWorkoutsIndicator } from '../../../components/training-plans/RestBetweenWorkoutsIndicator';
+import { DaySlotCard } from '../../../components/training-plans/DaySlotCard';
 import AddDayModal from '../../../components/training-plans/AddDayModal';
 import { useTrainingPlans } from '../../../hooks/useTrainingPlans';
 import { usePlanDraft } from '../../../hooks/usePlanDraft';
@@ -29,24 +30,40 @@ export default function NewPlanScreen() {
   const isTrainer = user?.roles?.includes('ROLE_TRAINER');
 
   const { createPlan, isLoading } = useTrainingPlans();
-  const { draft, saveDraft, clearDraft } = usePlanDraft();
+  const {
+    draft,
+    saveDraft,
+    addDayToDraft,
+    removeDayItemFromDraft,
+    markDayFullRest,
+    setCycleDays: setDraftCycleDays,
+    clearDraft,
+  } = usePlanDraft();
   const { connectionsList } = useConnections('trainer');
 
   const [name, setName] = useState(draft.name || '');
   const [description, setDescription] = useState(draft.description || '');
-  const [isActive, setIsActive] = useState(draft.isActive ?? true);
+  const [cycleDays, setCycleDays] = useState(draft.cycleDays || 7);
   const [selectedTraineeId, setSelectedTraineeId] = useState<number | null>(
     draft.selectedTraineeId ?? (params.traineeId ? parseInt(params.traineeId, 10) : null)
   );
-
   const [days, setDays] = useState<PlanDayInput[]>(draft.days || []);
-  const [isModalVisible, setIsModalVisible] = useState(false);
+
+  const [modalState, setModalState] = useState<{
+    visible: boolean;
+    dayNumber: number;
+    mode: 'WORKOUT' | 'ACTIVITY' | 'FULL_REST';
+  }>({
+    visible: false,
+    dayNumber: 1,
+    mode: 'WORKOUT',
+  });
 
   useFocusEffect(
     useCallback(() => {
       if (draft.name) setName(draft.name);
       if (draft.description) setDescription(draft.description);
-      if (draft.isActive !== undefined) setIsActive(draft.isActive);
+      if (draft.cycleDays) setCycleDays(draft.cycleDays);
       if (draft.selectedTraineeId !== null && draft.selectedTraineeId !== undefined) {
         setSelectedTraineeId(draft.selectedTraineeId);
       }
@@ -54,55 +71,65 @@ export default function NewPlanScreen() {
     }, [draft])
   );
 
-  const handleAddDay = (dayData: PlanDayInput) => {
-    setDays((prev) => {
-      const updated = [...prev, dayData];
-      saveDraft({ days: updated });
-      return updated;
-    });
+  const handleCycleDaysChange = (newDays: number) => {
+    setCycleDays(newDays);
+    setDraftCycleDays(newDays);
   };
 
-  const handleRemoveDay = (index: number) => {
-    setDays((prev) => {
-      const updated = prev
-        .filter((_, idx) => idx !== index)
-        .map((d, idx) => ({
-          ...d,
-          dayNumber: idx + 1,
-        }));
-      saveDraft({ days: updated });
-      return updated;
-    });
+  const handleOpenAddModal = (dayNumber: number, mode: 'WORKOUT' | 'ACTIVITY' | 'FULL_REST') => {
+    setModalState({ visible: true, dayNumber, mode });
   };
 
-  const handleSave = async () => {
+  const handleSaveModalItem = (item: PlanDayInput) => {
+    addDayToDraft(item);
+  };
+
+  const handleRemoveItem = (itemIndex: number) => {
+    removeDayItemFromDraft(itemIndex);
+  };
+
+  const handleMarkFullRest = (dayNumber: number) => {
+    markDayFullRest(dayNumber);
+  };
+
+  const handleSavePlan = async () => {
     if (!name.trim()) {
       Alert.alert('Błąd', 'Podaj nazwę planu treningowego.');
       return;
     }
 
-    if (days.length === 0) {
-      Alert.alert('Brak dni', 'Dodaj przynajmniej jeden dzień do cyklu treningowego.');
+    // Walidacja: każdy dzień 1..cycleDays musi mieć przynajmniej jedną aktywność/trening/rest
+    const coveredDays = new Set(days.map((d) => d.dayNumber));
+    const missingDays: number[] = [];
+    for (let d = 1; d <= cycleDays; d++) {
+      if (!coveredDays.has(d)) {
+        missingDays.push(d);
+      }
+    }
+
+    if (missingDays.length > 0) {
+      Alert.alert(
+        'Wymagane uzupełnienie dni',
+        `Wszystkie ${cycleDays} dni cyklu muszą zostać zdefiniowane.\nBrakujące dni: ${missingDays.join(
+          ', '
+        )}.\n\nMożesz przypisać trening, lekką aktywność (np. spacer, rower) lub oznaczyć dany dzień jako Rest Day.`
+      );
       return;
     }
 
     const payload = {
       name: name.trim(),
       description: description.trim() || undefined,
+      cycleDays,
       traineeId: selectedTraineeId || undefined,
-      isActive,
+      isActive: true,
       workouts: days,
     };
 
     const created = await createPlan(payload);
     if (created) {
       clearDraft();
-      Alert.alert('Sukces', 'Plan treningowy został pomyślnie utworzony!', [
-        {
-          text: 'OK',
-          onPress: () => router.replace('/plans' as any),
-        },
-      ]);
+      router.replace(`/plans/${created.id}` as any);
     }
   };
 
@@ -140,13 +167,13 @@ export default function NewPlanScreen() {
               setDescription(text);
               saveDraft({ description: text });
             }}
-            placeholder="np. Cykl hipertroficzny, progresja liniowa co tydzień, regeneracja w środy i niedziele"
+            placeholder="np. Cykl hipertroficzny, aktywna regeneracja w dni wolne"
             placeholderTextColor="#6B7280"
             multiline
-            numberOfLines={3}
+            numberOfLines={2}
           />
 
-          {/* Wybór podopiecznego (jeśli użytkownik to trener) */}
+          {/* Wybór podopiecznego (dla trenera) */}
           {isTrainer && connectionsList.length > 0 && (
             <View style={styles.traineeSection}>
               <Text style={styles.fieldLabel}>Dla kogo układasz ten plan?</Text>
@@ -159,119 +186,79 @@ export default function NewPlanScreen() {
                     Dla siebie
                   </Text>
                 </TouchableOpacity>
-
-                {connectionsList
-                  .filter((c) => c.status === 'ACCEPTED')
-                  .map((c) => {
-                    const trainee = c.trainee;
-                    const traineeName =
-                      `${trainee?.name || ''} ${trainee?.surrname || ''}`.trim() || trainee?.email;
-                    const isSelected = selectedTraineeId === trainee?.id;
-
-                    return (
-                      <TouchableOpacity
-                        key={c.id}
-                        style={[styles.traineeChip, isSelected && styles.selectedTraineeChip]}
-                        onPress={() => setSelectedTraineeId(trainee?.id || null)}
-                      >
-                        <Ionicons
-                          name="person"
-                          size={14}
-                          color={isSelected ? '#60A5FA' : '#9CA3AF'}
-                          style={{ marginRight: 4 }}
-                        />
-                        <Text style={[styles.traineeChipText, isSelected && styles.selectedTraineeText]}>
-                          {traineeName}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
+                {connectionsList.map((conn) => {
+                  const isSelected = selectedTraineeId === conn.trainee.id;
+                  const tName = `${conn.trainee.name || ''} ${conn.trainee.surrname || ''}`.trim() || conn.trainee.email;
+                  return (
+                    <TouchableOpacity
+                      key={conn.id}
+                      style={[styles.traineeChip, isSelected && styles.selectedTraineeChip]}
+                      onPress={() => setSelectedTraineeId(conn.trainee.id)}
+                    >
+                      <Text style={[styles.traineeChipText, isSelected && styles.selectedTraineeText]}>
+                        {tName}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
               </ScrollView>
             </View>
           )}
 
-          {/* Aktywacja planu */}
-          <View style={styles.switchRow}>
-            <View>
-              <Text style={styles.switchTitle}>Ustaw jako aktywny cykl</Text>
-              <Text style={styles.switchDesc}>Będzie wyświetlany na górze Twojego planu</Text>
-            </View>
-            <Switch
-              value={isActive}
-              onValueChange={setIsActive}
-              trackColor={{ false: '#374151', true: '#10B981' }}
-              thumbColor="#FFFFFF"
-            />
+          {/* Selektor długości cyklu */}
+          <CycleLengthSelector cycleDays={cycleDays} onChange={handleCycleDaysChange} />
+
+          {/* Wskaźnik przerw między treningami */}
+          <RestBetweenWorkoutsIndicator cycleDays={cycleDays} days={days} />
+
+          {/* Lista dni cyklu (1..cycleDays) */}
+          <View style={styles.daysSectionHeader}>
+            <Text style={styles.sectionTitle}>Rozpiska dni cyklu ({cycleDays} dni)</Text>
+            <Text style={styles.sectionSubtitle}>
+              Każdy dzień musi być określony. Możesz dodać kilka aktywności jednego dnia.
+            </Text>
           </View>
 
-          {/* Sekcja dni w cyklu */}
-          <View style={styles.daysHeader}>
-            <Text style={styles.sectionTitle}>Dni w cyklu ({days.length})</Text>
-            <TouchableOpacity
-              style={styles.addDayButton}
-              onPress={() => setIsModalVisible(true)}
-            >
-              <Ionicons name="add-circle" size={18} color="#3B82F6" />
-              <Text style={styles.addDayText}>Dodaj dzień</Text>
-            </TouchableOpacity>
-          </View>
+          {Array.from({ length: cycleDays }, (_, i) => i + 1).map((dayNum) => {
+            const dayItems = days
+              .map((item, originalIndex) => ({ item, originalIndex }))
+              .filter((entry) => entry.item.dayNumber === dayNum);
 
-          {days.length === 0 ? (
-            <View style={styles.emptyDaysNotice}>
-              <Ionicons name="calendar" size={32} color="#4B5563" style={{ marginBottom: 8 }} />
-              <Text style={styles.emptyNoticeText}>
-                Cykl jest jeszcze pusty. Dodaj kolejne dni treningowe lub dni odpoczynku (Rest Day).
-              </Text>
-            </View>
-          ) : (
-            days.map((day, idx) => (
-              <View key={idx} style={[styles.dayItemCard, day.isRestDay && styles.restDayItem]}>
-                <View style={styles.dayIconContainer}>
-                  <Ionicons
-                    name={day.isRestDay ? 'leaf' : 'barbell'}
-                    size={20}
-                    color={day.isRestDay ? '#10B981' : '#3B82F6'}
-                  />
-                </View>
-                <View style={styles.dayItemDetails}>
-                  <View style={styles.dayItemHeader}>
-                    <Text style={styles.dayItemNumber}>Dzień {idx + 1}</Text>
-                    {day.isRestDay && (
-                      <View style={styles.restPill}>
-                        <Text style={styles.restPillText}>REST</Text>
-                      </View>
-                    )}
-                  </View>
-                  <Text style={styles.dayItemTitle}>{day.name}</Text>
-                  {day.notes ? <Text style={styles.dayItemNotes}>{day.notes}</Text> : null}
-                </View>
-                <TouchableOpacity
-                  style={styles.removeDayBtn}
-                  onPress={() => handleRemoveDay(idx)}
-                >
-                  <Ionicons name="trash-outline" size={18} color="#EF4444" />
-                </TouchableOpacity>
-              </View>
-            ))
-          )}
+            return (
+              <DaySlotCard
+                key={dayNum}
+                dayNumber={dayNum}
+                items={dayItems.map((e) => e.item)}
+                onAddWorkout={(d) => handleOpenAddModal(d, 'WORKOUT')}
+                onAddActivity={(d) => handleOpenAddModal(d, 'ACTIVITY')}
+                onMarkFullRest={handleMarkFullRest}
+                onRemoveItem={(itemIdxInSlot) => {
+                  const globalIdx = dayItems[itemIdxInSlot]?.originalIndex;
+                  if (globalIdx !== undefined) {
+                    handleRemoveItem(globalIdx);
+                  }
+                }}
+              />
+            );
+          })}
 
           <CustomButton
-            title={isLoading ? 'Tworzenie cyklu...' : 'Zapisz i utwórz cykl'}
-            onPress={handleSave}
-            disabled={isLoading}
-            style={{ marginTop: 24, marginBottom: 40 }}
+            variant="primary"
+            size="lg"
+            title="Utwórz plan treningowy"
+            isLoading={isLoading}
+            onPress={handleSavePlan}
+            style={{ marginTop: 12, marginBottom: 30 }}
           />
         </ScrollView>
 
         <AddDayModal
-          visible={isModalVisible}
-          dayNumber={days.length + 1}
-          onClose={() => setIsModalVisible(false)}
-          onSave={handleAddDay}
-          onCreateNewTemplate={() => {
-            saveDraft({ name, description, isActive, selectedTraineeId, days });
-            router.push(`/workouts/templates/new?returnToPlan=true&dayNumber=${days.length + 1}` as any);
-          }}
+          visible={modalState.visible}
+          dayNumber={modalState.dayNumber}
+          initialMode={modalState.mode}
+          onClose={() => setModalState((prev) => ({ ...prev, visible: false }))}
+          onSave={handleSaveModalItem}
+          onCreateNewTemplate={() => router.push('/workouts/templates/new' as any)}
         />
       </SafeAreaView>
     </GradientBackground>
@@ -281,193 +268,46 @@ export default function NewPlanScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   header: {
-    paddingHorizontal: 20,
-    paddingTop: 10,
-    paddingBottom: 16,
     flexDirection: 'row',
     alignItems: 'center',
-  },
-  backButton: {
-    padding: 4,
-    marginRight: 8,
-  },
-  title: {
-    color: '#F9FAFB',
-    fontSize: 22,
-    fontWeight: 'bold',
-  },
-  scrollView: { flex: 1 },
-  scrollContent: {
     paddingHorizontal: 16,
-    paddingBottom: 40,
+    paddingVertical: 12,
   },
+  backButton: { padding: 6, marginRight: 8 },
+  title: { fontSize: 20, fontWeight: '800', color: '#F9FAFB' },
+  scrollView: { flex: 1 },
+  scrollContent: { paddingHorizontal: 16, paddingBottom: 110 },
   fieldLabel: {
-    color: '#9CA3AF',
     fontSize: 13,
     fontWeight: '600',
+    color: '#D1D5DB',
     marginBottom: 6,
-    textTransform: 'uppercase',
   },
   input: {
-    backgroundColor: '#1E293B',
+    backgroundColor: '#1F2937',
+    borderWidth: 1,
+    borderColor: '#374151',
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 12,
     color: '#F9FAFB',
     fontSize: 15,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
     marginBottom: 16,
   },
-  textArea: {
-    height: 80,
-    textAlignVertical: 'top',
-  },
-  traineeSection: {
-    marginBottom: 16,
-  },
-  traineeScroll: {
-    flexDirection: 'row',
-    marginTop: 4,
-  },
+  textArea: { height: 68, textAlignVertical: 'top' },
+  traineeSection: { marginBottom: 16 },
+  traineeScroll: { flexDirection: 'row', marginTop: 4 },
   traineeChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#1E293B',
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
     paddingVertical: 8,
-    borderRadius: 10,
+    borderRadius: 20,
+    backgroundColor: '#374151',
     marginRight: 8,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
   },
-  selectedTraineeChip: {
-    backgroundColor: 'rgba(59, 130, 246, 0.25)',
-    borderColor: '#3B82F6',
-  },
-  traineeChipText: {
-    color: '#9CA3AF',
-    fontSize: 13,
-  },
-  selectedTraineeText: {
-    color: '#60A5FA',
-    fontWeight: '600',
-  },
-  switchRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.03)',
-    padding: 14,
-    borderRadius: 12,
-    marginBottom: 20,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.06)',
-  },
-  switchTitle: {
-    color: '#F9FAFB',
-    fontSize: 15,
-    fontWeight: '600',
-  },
-  switchDesc: {
-    color: '#9CA3AF',
-    fontSize: 12,
-    marginTop: 2,
-  },
-  daysHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  sectionTitle: {
-    color: '#F9FAFB',
-    fontSize: 18,
-    fontWeight: '700',
-  },
-  addDayButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(59, 130, 246, 0.15)',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 8,
-    gap: 4,
-  },
-  addDayText: {
-    color: '#60A5FA',
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  emptyDaysNotice: {
-    backgroundColor: 'rgba(255, 255, 255, 0.02)',
-    borderRadius: 14,
-    padding: 20,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: 'rgba(255, 255, 255, 0.1)',
-  },
-  emptyNoticeText: {
-    color: '#9CA3AF',
-    fontSize: 13,
-    textAlign: 'center',
-    lineHeight: 18,
-  },
-  dayItemCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#1E293B',
-    borderRadius: 12,
-    padding: 14,
-    marginBottom: 10,
-    borderLeftWidth: 4,
-    borderLeftColor: '#3B82F6',
-  },
-  restDayItem: {
-    borderLeftColor: '#10B981',
-    backgroundColor: 'rgba(16, 185, 129, 0.04)',
-  },
-  dayIconContainer: {
-    marginRight: 12,
-  },
-  dayItemDetails: {
-    flex: 1,
-  },
-  dayItemHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  dayItemNumber: {
-    color: '#9CA3AF',
-    fontSize: 11,
-    fontWeight: '700',
-    textTransform: 'uppercase',
-  },
-  restPill: {
-    backgroundColor: 'rgba(16, 185, 129, 0.2)',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 6,
-  },
-  restPillText: {
-    color: '#10B981',
-    fontSize: 9,
-    fontWeight: '700',
-  },
-  dayItemTitle: {
-    color: '#F9FAFB',
-    fontSize: 15,
-    fontWeight: '600',
-    marginTop: 2,
-  },
-  dayItemNotes: {
-    color: '#9CA3AF',
-    fontSize: 12,
-    marginTop: 4,
-  },
-  removeDayBtn: {
-    padding: 8,
-  },
+  selectedTraineeChip: { backgroundColor: '#2563EB' },
+  traineeChipText: { fontSize: 13, color: '#D1D5DB' },
+  selectedTraineeText: { color: '#FFFFFF', fontWeight: '700' },
+  daysSectionHeader: { marginBottom: 12, marginTop: 6 },
+  sectionTitle: { fontSize: 17, fontWeight: '700', color: '#F9FAFB' },
+  sectionSubtitle: { fontSize: 12, color: '#9CA3AF', marginTop: 2 },
 });

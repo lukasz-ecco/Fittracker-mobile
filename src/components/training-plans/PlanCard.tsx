@@ -14,7 +14,7 @@ interface Props {
 }
 
 export default function PlanCard({ plan, onPress, onActivate, onDelete }: Props) {
-  const daysCount = plan.workouts ? plan.workouts.length : 0;
+  const daysCount = plan.cycleDays || (plan.workouts ? new Set(plan.workouts.map((w) => w.dayNumber)).size : 0);
   const isCreatedByTrainer = plan.creator && plan.creator.id !== plan.user?.id;
   const trainerName = isCreatedByTrainer
     ? `${plan.creator?.name || ''} ${plan.creator?.surrname || ''}`.trim() || plan.creator?.email

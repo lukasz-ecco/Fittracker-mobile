@@ -19,8 +19,11 @@ import { CustomButton } from '../../../components/ui/CustomButton';
 import ExerciseAutocomplete from '../../../components/workouts/ExerciseAutocomplete';
 import WorkoutDraftExerciseItem from '../../../components/workouts/WorkoutDraftExerciseItem';
 import WorkoutTemplatePickerModal from '../../../components/workouts/WorkoutTemplatePickerModal';
+import PlanWorkoutRecommendationCard from '../../../components/workouts/PlanWorkoutRecommendationCard';
 import { useNewWorkout } from '../../../hooks/useNewWorkout';
 import { useWorkoutTemplates } from '../../../hooks/useWorkoutTemplates';
+import { usePlanWorkoutLauncher } from '../../../hooks/usePlanWorkoutLauncher';
+import { FullWorkout } from '../../../types/workout';
 
 export default function NewWorkoutScreen() {
   const router = useRouter();
@@ -46,8 +49,39 @@ export default function NewWorkoutScreen() {
   } = useNewWorkout();
 
   const { createTemplate, isLoading: isSavingTemplate } = useWorkoutTemplates(false);
+  const {
+    recommendation,
+    isStarting: isStartingFromPlan,
+    startWorkoutFromPlan,
+  } = usePlanWorkoutLauncher();
 
   const handleOpenTemplatePicker = () => setIsTemplatePickerVisible(true);
+
+  const handleLoadPlanWorkoutToDraft = (planWorkout: FullWorkout) => {
+    setName(planWorkout.name);
+    if (planWorkout.description) {
+      setDescription(planWorkout.description);
+    }
+    if (planWorkout.workoutExercises && planWorkout.workoutExercises.length > 0) {
+      handleImportTemplate({
+        id: planWorkout.id,
+        name: planWorkout.name,
+        description: planWorkout.description,
+        exercises: planWorkout.workoutExercises.map((we, idx) => ({
+          id: we.id || idx,
+          exercise: we.exercise,
+          orderIndex: we.orderIndex || idx + 1,
+          notes: we.notes || undefined,
+          sets: (we.workoutExerciseSets || []).map((s, sIdx) => ({
+            id: s.id || sIdx,
+            setNumber: s.setNumber || sIdx + 1,
+            reps: s.reps || 8,
+            weight: s.weight || 0,
+          })),
+        })),
+      } as any);
+    }
+  };
 
   const handleStart = async () => {
     if (exercises.length === 0) {
@@ -146,6 +180,27 @@ export default function NewWorkoutScreen() {
             keyboardShouldPersistTaps="handled"
             nestedScrollEnabled={true}
           >
+            {/* Rekomendacja z aktywnego planu treningowego */}
+            {recommendation?.hasActivePlan && recommendation.recommendedWorkout && (
+              <>
+                <View style={styles.planSectionHeader}>
+                  <Ionicons name="barbell-outline" size={18} color="#60A5FA" style={{ marginRight: 6 }} />
+                  <Text style={styles.planSectionTitle}>Twój Aktywny Cykl Treningowy</Text>
+                </View>
+                <PlanWorkoutRecommendationCard
+                  recommendation={recommendation}
+                  onStartWorkout={startWorkoutFromPlan}
+                  onLoadToDraft={handleLoadPlanWorkoutToDraft}
+                  isStarting={isStartingFromPlan}
+                />
+                <View style={styles.dividerRow}>
+                  <View style={styles.dividerLine} />
+                  <Text style={styles.dividerText}>LUB TRENING SPONTANICZNY</Text>
+                  <View style={styles.dividerLine} />
+                </View>
+              </>
+            )}
+
             {/* Workout Name */}
             <View style={styles.formGroup}>
               <Text style={styles.label}>Nazwa treningu</Text>
@@ -373,6 +428,33 @@ const styles = StyleSheet.create({
   },
   templateButton: {
     marginTop: 12,
-    marginBottom: 80,
+    marginBottom: 110,
+  },
+  planSectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 10,
+  },
+  planSectionTitle: {
+    color: '#F9FAFB',
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  dividerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginVertical: 18,
+  },
+  dividerLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+  },
+  dividerText: {
+    color: '#9CA3AF',
+    fontSize: 11,
+    fontWeight: '700',
+    marginHorizontal: 10,
+    letterSpacing: 0.8,
   },
 });

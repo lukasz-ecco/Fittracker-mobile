@@ -24,7 +24,16 @@ interface Props {
   onClose: () => void;
   onSave: (
     workoutId: number,
-    data: { name: string; description?: string; templateId?: number; syncWithTemplate?: boolean }
+    data: {
+      name: string;
+      description?: string;
+      templateId?: number;
+      syncWithTemplate?: boolean;
+      activityType?: string;
+      plannedDurationMinutes?: number;
+      plannedDistanceKm?: number;
+      isRestDay?: boolean;
+    }
   ) => Promise<void>;
   onDelete?: (workoutId: number) => Promise<void>;
   onOpenTemplateEditor?: (templateId: number, workoutId: number) => void;
@@ -44,6 +53,9 @@ export default function EditDayModal({
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [selectedTemplateId, setSelectedTemplateId] = useState<number | null>(null);
+  const [activityType, setActivityType] = useState<string>('FULL_REST');
+  const [duration, setDuration] = useState('');
+  const [distance, setDistance] = useState('');
   const [isChangingTemplate, setIsChangingTemplate] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -56,6 +68,9 @@ export default function EditDayModal({
       setName(workout.name || '');
       setDescription(workout.description || '');
       setSelectedTemplateId(workout.template?.id || null);
+      setActivityType(workout.activityType || (workout.isRestDay ? 'FULL_REST' : 'WORKOUT'));
+      setDuration(workout.plannedDurationMinutes ? String(workout.plannedDurationMinutes) : '');
+      setDistance(workout.plannedDistanceKm ? String(workout.plannedDistanceKm) : '');
       setIsChangingTemplate(false);
     }
   }, [workout, visible]);
@@ -81,6 +96,9 @@ export default function EditDayModal({
         name: name.trim(),
         description: description.trim() || undefined,
         templateId: selectedTemplateId !== (workout.template?.id || null) ? (selectedTemplateId || undefined) : undefined,
+        activityType,
+        plannedDurationMinutes: duration.trim() ? parseInt(duration.trim(), 10) : undefined,
+        plannedDistanceKm: distance.trim() ? parseFloat(distance.trim().replace(',', '.')) : undefined,
       });
       onClose();
     } catch (e: any) {
@@ -189,6 +207,34 @@ export default function EditDayModal({
               multiline
               numberOfLines={3}
             />
+
+            {/* Metryki lekkiej aktywności */}
+            {isRest && (
+              <View style={{ flexDirection: 'row', marginBottom: 12 }}>
+                <View style={{ flex: 1, marginRight: 8 }}>
+                  <Text style={styles.label}>Czas trwania (minuty)</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={duration}
+                    onChangeText={setDuration}
+                    placeholder="np. 45"
+                    placeholderTextColor="#6B7280"
+                    keyboardType="numeric"
+                  />
+                </View>
+                <View style={{ flex: 1, marginLeft: 8 }}>
+                  <Text style={styles.label}>Dystans w km (opcja)</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={distance}
+                    onChangeText={setDistance}
+                    placeholder="np. 5.0"
+                    placeholderTextColor="#6B7280"
+                    keyboardType="numeric"
+                  />
+                </View>
+              </View>
+            )}
 
             {/* Sekcja: Szablon Treningowy dla dni treningowych */}
             {!isRest && (

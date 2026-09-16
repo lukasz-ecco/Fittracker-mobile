@@ -77,18 +77,25 @@ export default function PlansScreen() {
                   {activePlan.description ? (
                     <Text style={styles.activePlanDesc}>{activePlan.description}</Text>
                   ) : null}
-                  {activePlan.creator && activePlan.creator.id !== activePlan.user?.id ? (
+                  <View style={{ flexDirection: 'row', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
                     <Badge
                       variant="info"
                       size="sm"
-                      icon={<Ionicons name="shield-checkmark" size={13} color="#60A5FA" />}
-                      label={`Ułożony przez trenera: ${
-                        `${activePlan.creator.name || ''} ${activePlan.creator.surrname || ''}`.trim() ||
-                        activePlan.creator.email
-                      }`}
-                      style={{ marginTop: 8 }}
+                      icon={<Ionicons name="calendar-outline" size={13} color="#60A5FA" />}
+                      label={`Cykl: ${activePlan.cycleDays || (activePlan.workouts ? new Set(activePlan.workouts.map((w) => w.dayNumber)).size : 7)} dni`}
                     />
-                  ) : null}
+                    {activePlan.creator && activePlan.creator.id !== activePlan.user?.id ? (
+                      <Badge
+                        variant="purple"
+                        size="sm"
+                        icon={<Ionicons name="shield-checkmark" size={13} color="#C084FC" />}
+                        label={`Trener: ${
+                          `${activePlan.creator.name || ''} ${activePlan.creator.surrname || ''}`.trim() ||
+                          activePlan.creator.email
+                        }`}
+                      />
+                    ) : null}
+                  </View>
                 </View>
 
                 {/* Dni aktywnego cyklu */}

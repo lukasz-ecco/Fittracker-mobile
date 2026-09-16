@@ -5,6 +5,7 @@ export interface PlanDraft {
   name: string;
   description: string;
   isActive: boolean;
+  cycleDays: number;
   selectedTraineeId: number | null;
   days: PlanDayInput[];
 }
@@ -13,6 +14,7 @@ let globalDraft: PlanDraft = {
   name: '',
   description: '',
   isActive: true,
+  cycleDays: 7,
   selectedTraineeId: null,
   days: [],
 };
@@ -44,20 +46,44 @@ export function usePlanDraft() {
   }, []);
 
   const addDayToDraft = useCallback((day: PlanDayInput) => {
-    const dayNumber = day.dayNumber ?? (globalDraft.days.length + 1);
-    const existingIndex = globalDraft.days.findIndex((d) => d.dayNumber === dayNumber);
-    let updatedDays: PlanDayInput[];
+    globalDraft = {
+      ...globalDraft,
+      days: [...globalDraft.days, day],
+    };
+    notify();
+  }, []);
 
-    if (existingIndex >= 0) {
-      updatedDays = [...globalDraft.days];
-      updatedDays[existingIndex] = { ...day, dayNumber };
-    } else {
-      updatedDays = [...globalDraft.days, { ...day, dayNumber }];
-    }
+  const removeDayItemFromDraft = useCallback((itemIndex: number) => {
+    globalDraft = {
+      ...globalDraft,
+      days: globalDraft.days.filter((_, idx) => idx !== itemIndex),
+    };
+    notify();
+  }, []);
+
+  const markDayFullRest = useCallback((dayNumber: number) => {
+    // Usuń dotychczasowe wpisy dla tego dnia i wstaw jeden pełny rest day
+    const filtered = globalDraft.days.filter((d) => d.dayNumber !== dayNumber);
+    const fullRestItem: PlanDayInput = {
+      name: `Dzień ${dayNumber} - Odpoczynek`,
+      dayNumber,
+      isRestDay: true,
+      activityType: 'FULL_REST',
+    };
 
     globalDraft = {
       ...globalDraft,
-      days: updatedDays,
+      days: [...filtered, fullRestItem],
+    };
+    notify();
+  }, []);
+
+  const setCycleDays = useCallback((cycleDays: number) => {
+    globalDraft = {
+      ...globalDraft,
+      cycleDays,
+      // Filtrujemy wpisy przekraczające nową liczbę dni
+      days: globalDraft.days.filter((d) => (d.dayNumber ?? 1) <= cycleDays),
     };
     notify();
   }, []);
@@ -67,6 +93,7 @@ export function usePlanDraft() {
       name: '',
       description: '',
       isActive: true,
+      cycleDays: 7,
       selectedTraineeId: null,
       days: [],
     };
@@ -77,6 +104,9 @@ export function usePlanDraft() {
     draft,
     saveDraft,
     addDayToDraft,
+    removeDayItemFromDraft,
+    markDayFullRest,
+    setCycleDays,
     clearDraft,
   };
 }

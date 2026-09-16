@@ -36,6 +36,9 @@ export interface Workout {
   notes: string | null;
   dayNumber?: number | null;
   isRestDay?: boolean;
+  activityType?: string | null;
+  plannedDurationMinutes?: number | null;
+  plannedDistanceKm?: number | null;
   trainingPlanId?: number | null;
   trainingPlanName?: string | null;
   template?: {
@@ -74,6 +77,9 @@ export interface FullWorkout {
   volume: number | null;
   dayNumber?: number | null;
   isRestDay?: boolean;
+  activityType?: string | null;
+  plannedDurationMinutes?: number | null;
+  plannedDistanceKm?: number | null;
   trainingPlanId?: number | null;
   trainingPlanName?: string | null;
   template?: {
