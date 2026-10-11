@@ -29,13 +29,13 @@ export default function PlanDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const planId = parseInt(id, 10);
 
-  const { fetchPlanDetails, activatePlan, deletePlan, addWorkoutToPlan, isLoading } = useTrainingPlans();
+  const { fetchPlanDetails, activatePlan, deletePlan, addDayToPlan, isLoading } = useTrainingPlans();
   const { createFromWorkout } = useWorkoutTemplates(false);
 
   const [plan, setPlan] = useState<TrainingPlan | null>(null);
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [isActivating, setIsActivating] = useState(false);
-  const [selectedWorkoutToEdit, setSelectedWorkoutToEdit] = useState<FullWorkout | null>(null);
+  const [selectedWorkoutToEdit, setSelectedWorkoutToEdit] = useState<any | null>(null);
   const [isEditModalVisible, setIsEditModalVisible] = useState(false);
 
   const loadPlan = useCallback(async () => {
@@ -81,19 +81,19 @@ export default function PlanDetailsScreen() {
 
   const handleAddDay = async (dayData: PlanDayInput) => {
     if (!plan) return;
-    const newWorkout = await addWorkoutToPlan(plan.id, dayData);
-    if (newWorkout) {
+    const newDay = await addDayToPlan(plan.id, dayData);
+    if (newDay) {
       loadPlan();
     }
   };
 
-  const handleOpenEditModal = (workout: FullWorkout) => {
-    setSelectedWorkoutToEdit(workout);
+  const handleOpenEditModal = (day: any) => {
+    setSelectedWorkoutToEdit(day);
     setIsEditModalVisible(true);
   };
 
   const handleSaveDayEdit = async (
-    workoutId: number,
+    dayId: number,
     data: {
       name: string;
       description?: string;
@@ -105,25 +105,25 @@ export default function PlanDetailsScreen() {
       isRestDay?: boolean;
     }
   ) => {
-    await apiClient.patch(`/training-plans/workouts/${workoutId}`, data);
+    await apiClient.patch(`/training-plans/days/${dayId}`, data);
     await loadPlan();
   };
 
-  const handleDeleteDay = async (workoutId: number) => {
-    await apiClient.delete(`/training-plans/workouts/${workoutId}`);
+  const handleDeleteDay = async (dayId: number) => {
+    await apiClient.delete(`/training-plans/days/${dayId}`);
     await loadPlan();
   };
 
-  const handleOpenTemplateEditor = (templateId: number, workoutId: number) => {
-    router.push(`/workouts/templates/${templateId}?workoutId=${workoutId}&planId=${planId}` as any);
+  const handleOpenTemplateEditor = (templateId: number, dayId: number) => {
+    router.push(`/workouts/templates/${templateId}?workoutId=${dayId}&planId=${planId}` as any);
   };
 
-  const handleCreateTemplateFromDay = async (workoutId: number) => {
-    const template = await createFromWorkout(workoutId);
+  const handleCreateTemplateFromDay = async (dayId: number) => {
+    const template = await createFromWorkout(dayId);
     if (template) {
-      await apiClient.patch(`/training-plans/workouts/${workoutId}`, { templateId: template.id });
+      await apiClient.patch(`/training-plans/days/${dayId}`, { templateId: template.id });
       await loadPlan();
-      router.push(`/workouts/templates/${template.id}?workoutId=${workoutId}&planId=${planId}` as any);
+      router.push(`/workouts/templates/${template.id}?workoutId=${dayId}&planId=${planId}` as any);
     }
   };
 
@@ -217,7 +217,7 @@ export default function PlanDetailsScreen() {
           {/* Podsumowanie przerw w cyklu */}
           <RestBetweenWorkoutsIndicator
             cycleDays={plan.cycleDays || 7}
-            days={(plan.workouts || []).map((w) => ({
+            days={(plan.days || []).map((w) => ({
               dayNumber: w.dayNumber || 1,
               name: w.name,
               isRestDay: w.isRestDay,
@@ -228,7 +228,7 @@ export default function PlanDetailsScreen() {
           {/* Dni w cyklu */}
           <View style={styles.daysHeader}>
             <Text style={styles.sectionTitle}>
-              Rozpiska cyklu ({plan.workouts ? plan.workouts.length : 0} pozycji)
+              Rozpiska cyklu ({plan.days ? plan.days.length : 0} pozycji)
             </Text>
             <CustomButton
               variant="outline"
@@ -239,11 +239,11 @@ export default function PlanDetailsScreen() {
             />
           </View>
 
-          {plan.workouts && plan.workouts.length > 0 ? (
-            plan.workouts.map((workout, idx) => (
+          {plan.days && plan.days.length > 0 ? (
+            plan.days.map((day, idx) => (
               <PlanDayCard
-                key={workout.id || idx}
-                workout={workout}
+                key={day.id || idx}
+                workout={day as any}
                 dayIndex={idx}
                 onEdit={handleOpenEditModal}
               />
@@ -266,7 +266,7 @@ export default function PlanDetailsScreen() {
 
         <AddDayModal
           visible={isModalVisible}
-          dayNumber={(plan.workouts?.length || 0) + 1}
+          dayNumber={(plan.days?.length || 0) + 1}
           onClose={() => setIsModalVisible(false)}
           onSave={handleAddDay}
           onCreateNewTemplate={() => {

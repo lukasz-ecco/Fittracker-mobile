@@ -28,6 +28,12 @@ export default function AppLayout() {
         }}
       />
       <Tabs.Screen
+        name="plans"
+        options={{
+          title: 'Plany',
+        }}
+      />
+      <Tabs.Screen
         name="trainers"
         options={{
           title: 'Trenerzy',

@@ -125,12 +125,12 @@ export function useTrainingPlans() {
     }
   }, [activePlan?.id]);
 
-  const addWorkoutToPlan = useCallback(
-    async (planId: number, data: PlanDayInput): Promise<FullWorkout | null> => {
+  const addDayToPlan = useCallback(
+    async (planId: number, data: PlanDayInput): Promise<any | null> => {
       setIsLoading(true);
       setError(null);
       try {
-        const response = await apiClient.post<FullWorkout>(`/training-plans/${planId}/workouts`, data);
+        const response = await apiClient.post(`/training-plans/${planId}/days`, data);
         return response.data;
       } catch (err: any) {
         const msg = extractError(err);
@@ -154,6 +154,6 @@ export function useTrainingPlans() {
     createPlan,
     activatePlan,
     deletePlan,
-    addWorkoutToPlan,
+    addDayToPlan,
   };
 }

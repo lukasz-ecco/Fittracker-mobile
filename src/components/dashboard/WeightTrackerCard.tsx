@@ -10,7 +10,7 @@ import { useRouter } from 'expo-router';
 
 interface WeightTrackerCardProps {
   weightSummary: WeightSummaryData | null;
-  onRecordWeight: (weight: number, date?: string, notes?: string) => Promise<boolean>;
+  onRecordWeight: (weight: number, date?: string, notes?: string, editId?: number | null) => Promise<boolean>;
 }
 
 export const WeightTrackerCard: React.FC<WeightTrackerCardProps> = ({
@@ -44,35 +44,38 @@ export const WeightTrackerCard: React.FC<WeightTrackerCardProps> = ({
           </View>
           <View style={styles.headerTextWrap}>
             <Text style={styles.title}>Waga i Parametry</Text>
-            <Text style={styles.subText}>Śledzenie masy ciała i sylwetki</Text>
+            <Text style={styles.subText}>Masa ciała i kompozycja sylwetki</Text>
           </View>
           <TouchableOpacity
             style={styles.addBtn}
             onPress={() => setIsModalVisible(true)}
+            activeOpacity={0.75}
           >
-            <Ionicons name="add" size={18} color="#10B981" />
-            <Text style={styles.addBtnText}>Dodaj</Text>
+            <Ionicons name="add" size={16} color="#10B981" />
+            <Text style={styles.addBtnText}>Zapisz</Text>
           </TouchableOpacity>
         </View>
 
         {/* Główne kafelki parametrów: Waga, Wzrost, BMI */}
         <View style={styles.paramsGrid}>
-          <View style={styles.paramBox}>
-            <Text style={styles.paramLabel}>Aktualna waga</Text>
-            <Text style={styles.paramValue}>
-              {currentWeight ? `${currentWeight} kg` : '--'}
+          <View style={[styles.paramBox, styles.paramBoxHighlight]}>
+            <Text style={styles.paramLabel}>WAGA</Text>
+            <Text style={styles.paramValueHighlight}>
+              {currentWeight ? `${currentWeight}` : '--'}
+              <Text style={styles.paramUnit}> kg</Text>
             </Text>
           </View>
 
           <View style={styles.paramBox}>
-            <Text style={styles.paramLabel}>Wzrost</Text>
+            <Text style={styles.paramLabel}>WZROST</Text>
             <Text style={styles.paramValue}>
-              {height ? `${height} cm` : '--'}
+              {height ? `${height}` : '--'}
+              <Text style={styles.paramUnit}> cm</Text>
             </Text>
           </View>
 
           <View style={styles.paramBox}>
-            <Text style={styles.paramLabel}>Indeks BMI</Text>
+            <Text style={styles.paramLabel}>BMI</Text>
             <View style={styles.bmiWrap}>
               <Text style={styles.paramValue}>{bmi ? bmi : '--'}</Text>
             </View>
@@ -91,8 +94,12 @@ export const WeightTrackerCard: React.FC<WeightTrackerCardProps> = ({
         <TouchableOpacity
           style={styles.allMeasurementsLink}
           onPress={() => router.push('/profile/measurements')}
+          activeOpacity={0.75}
         >
-          <Text style={styles.linkText}>Wszystkie obwody ciała (klatka, ramię, udo)</Text>
+          <View style={styles.linkLeft}>
+            <Ionicons name="body-outline" size={16} color="#60A5FA" />
+            <Text style={styles.linkText}>Wszystkie obwody ciała (klatka, ramiona, uda)</Text>
+          </View>
           <Ionicons name="chevron-forward" size={16} color="#60A5FA" />
         </TouchableOpacity>
       </Card>
@@ -102,6 +109,7 @@ export const WeightTrackerCard: React.FC<WeightTrackerCardProps> = ({
         onClose={() => setIsModalVisible(false)}
         onSave={onRecordWeight}
         initialWeight={currentWeight}
+        history={history}
       />
     </>
   );
@@ -110,21 +118,24 @@ export const WeightTrackerCard: React.FC<WeightTrackerCardProps> = ({
 const styles = StyleSheet.create({
   card: {
     marginBottom: 16,
-    padding: 16,
+    padding: 18,
+    borderRadius: 20,
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 14,
+    marginBottom: 16,
   },
   iconCircle: {
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: 'rgba(16, 185, 129, 0.18)',
+    backgroundColor: 'rgba(16, 185, 129, 0.15)',
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(16, 185, 129, 0.25)',
   },
   headerTextWrap: {
     flex: 1,
@@ -133,6 +144,7 @@ const styles = StyleSheet.create({
     fontSize: 17,
     fontWeight: '700',
     color: '#F9FAFB',
+    letterSpacing: 0.1,
   },
   subText: {
     fontSize: 12,
@@ -142,16 +154,16 @@ const styles = StyleSheet.create({
   addBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(16, 185, 129, 0.15)',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 8,
+    backgroundColor: 'rgba(16, 185, 129, 0.12)',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 10,
     borderWidth: 1,
     borderColor: 'rgba(16, 185, 129, 0.3)',
     gap: 4,
   },
   addBtnText: {
-    color: '#10B981',
+    color: '#34D399',
     fontSize: 12,
     fontWeight: '700',
   },
@@ -162,21 +174,40 @@ const styles = StyleSheet.create({
   },
   paramBox: {
     flex: 1,
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
-    borderRadius: 10,
-    padding: 10,
+    backgroundColor: 'rgba(255, 255, 255, 0.03)',
+    borderRadius: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 8,
     alignItems: 'center',
     justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.05)',
+  },
+  paramBoxHighlight: {
+    backgroundColor: 'rgba(16, 185, 129, 0.06)',
+    borderColor: 'rgba(16, 185, 129, 0.2)',
   },
   paramLabel: {
-    fontSize: 11,
+    fontSize: 10,
+    fontWeight: '700',
     color: '#9CA3AF',
+    letterSpacing: 0.6,
     marginBottom: 4,
   },
   paramValue: {
-    fontSize: 18,
+    fontSize: 17,
     fontWeight: '800',
     color: '#F9FAFB',
+  },
+  paramValueHighlight: {
+    fontSize: 19,
+    fontWeight: '800',
+    color: '#34D399',
+  },
+  paramUnit: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#9CA3AF',
   },
   bmiWrap: {
     alignItems: 'center',
@@ -189,13 +220,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingTop: 12,
-    marginTop: 8,
+    marginTop: 10,
     borderTopWidth: 1,
     borderTopColor: 'rgba(255, 255, 255, 0.06)',
+  },
+  linkLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flex: 1,
   },
   linkText: {
     fontSize: 12,
     fontWeight: '600',
     color: '#60A5FA',
+    flex: 1,
   },
 });

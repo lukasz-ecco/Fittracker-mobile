@@ -19,6 +19,16 @@ export default function MeasurementFormModal({ visible, onClose, bodyParts, edit
   const [sizeValue, setSizeValue] = useState('');
   const [selectedDate, setSelectedDate] = useState<string>('');
 
+  const sortedBodyParts = useMemo(() => {
+    return [...bodyParts]
+      .filter(bp => bp.isMeasurable !== false && !bp.name.toLowerCase().includes('cardio') && !bp.name.toLowerCase().includes('plecy'))
+      .sort((a, b) => {
+        const orderA = typeof a.sortOrder === 'number' && a.sortOrder < 900 ? a.sortOrder : 100;
+        const orderB = typeof b.sortOrder === 'number' && b.sortOrder < 900 ? b.sortOrder : 100;
+        return orderA - orderB;
+      });
+  }, [bodyParts]);
+
   const dateOptions = useMemo(() => {
     const options = [];
     for (let i = 0; i <= 7; i++) {
@@ -105,7 +115,7 @@ export default function MeasurementFormModal({ visible, onClose, bodyParts, edit
             
             <Text style={styles.label}>Partia ciała</Text>
             <View style={styles.pillsContainer}>
-              {bodyParts.map(bp => (
+              {sortedBodyParts.map(bp => (
                 <TouchableOpacity 
                   key={bp.id} 
                   style={[

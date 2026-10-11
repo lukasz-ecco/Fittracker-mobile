@@ -36,7 +36,7 @@ export function usePlanWorkoutLauncher() {
     setIsStarting(true);
     try {
       const response = await apiClient.post<FullWorkout>(
-        `/training-plans/workouts/${planWorkoutId}/start`
+        `/training-plans/days/${planWorkoutId}/start`
       );
       const session = response.data;
       if (session && session.id) {

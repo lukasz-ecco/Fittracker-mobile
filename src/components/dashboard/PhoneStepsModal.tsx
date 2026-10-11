@@ -8,6 +8,8 @@ interface PhoneStepsModalProps {
   visible: boolean;
   onClose: () => void;
   onRequestPermission?: () => void;
+  onSetManualSteps?: (count: number) => void;
+  currentSteps?: number;
   isPedometerAvailable: boolean;
   hasStepPermission: boolean;
 }
@@ -16,6 +18,8 @@ export const PhoneStepsModal: React.FC<PhoneStepsModalProps> = ({
   visible,
   onClose,
   onRequestPermission,
+  onSetManualSteps,
+  currentSteps = 0,
   isPedometerAvailable,
   hasStepPermission,
 }) => {
@@ -27,7 +31,7 @@ export const PhoneStepsModal: React.FC<PhoneStepsModalProps> = ({
             <View style={styles.headerIconCircle}>
               <Ionicons name="footsteps" size={24} color="#10B981" />
             </View>
-            <Text style={styles.title}>Automatyczne Kroki z Telefonu</Text>
+            <Text style={styles.title}>Licznik Kroków z Telefonu</Text>
             <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
               <Ionicons name="close" size={20} color="#9CA3AF" />
             </TouchableOpacity>
@@ -35,36 +39,73 @@ export const PhoneStepsModal: React.FC<PhoneStepsModalProps> = ({
 
           <ScrollView style={styles.contentScroll} showsVerticalScrollIndicator={false}>
             <View style={styles.statusBox}>
-              <Text style={styles.statusTitle}>Stan sensora w Twoim telefonie:</Text>
+              <Text style={styles.statusTitle}>Stan sensora w urządzeniu:</Text>
               <View style={styles.statusRow}>
                 <Ionicons
-                  name={isPedometerAvailable ? 'checkmark-circle' : 'close-circle'}
+                  name={isPedometerAvailable ? 'checkmark-circle' : 'alert-circle'}
                   size={18}
-                  color={isPedometerAvailable ? '#10B981' : '#EF4444'}
+                  color={isPedometerAvailable ? '#10B981' : '#F59E0B'}
                 />
                 <Text style={styles.statusText}>
-                  Czujnik krokomierza: {isPedometerAvailable ? 'Dostępny w urządzeniu' : 'Brak sprzętowego sensora'}
+                  Czujnik krokomierza: {isPedometerAvailable ? 'Dostępny sprzętowo' : 'Niedostępny (Emulator Android PC)'}
                 </Text>
               </View>
               <View style={styles.statusRow}>
                 <Ionicons
-                  name={hasStepPermission ? 'checkmark-circle' : 'alert-circle'}
+                  name={hasStepPermission ? 'checkmark-circle' : 'close-circle'}
                   size={18}
-                  color={hasStepPermission ? '#10B981' : '#F59E0B'}
+                  color={hasStepPermission ? '#10B981' : '#EF4444'}
                 />
                 <Text style={styles.statusText}>
-                  Uprawnienie do aktywności: {hasStepPermission ? 'Przyznane (Kroki liczą się w tle)' : 'Wymaga aktywacji'}
+                  Uprawnienie do aktywności: {hasStepPermission ? 'Przyznane w systemie' : 'Wymaga aktywacji'}
                 </Text>
               </View>
             </View>
 
-            <Text style={styles.sectionHeading}>Jak aplikacja liczy kroki?</Text>
+            {/* Sekcja testowa / symulacja dla emulatora */}
+            <View style={styles.simulationCard}>
+              <View style={styles.simulationHeader}>
+                <Ionicons name="hardware-chip-outline" size={18} color="#60A5FA" />
+                <Text style={styles.simulationTitle}>Test kroków w emulatorze</Text>
+              </View>
+              <Text style={styles.simulationDesc}>
+                Emulatory Androida na PC nie posiadają fizycznego czujnika kroków (akcelerometr krokowy jest na prawdziwym telefonie). Wybierz wartość, aby przetestować działanie paska celu, spalonych kalorii i kilometrów:
+              </Text>
+              <View style={styles.simButtonsRow}>
+                <TouchableOpacity
+                  style={styles.simBtn}
+                  onPress={() => onSetManualSteps?.(currentSteps + 1000)}
+                >
+                  <Text style={styles.simBtnText}>+1 000</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.simBtn}
+                  onPress={() => onSetManualSteps?.(currentSteps + 3500)}
+                >
+                  <Text style={styles.simBtnText}>+3 500</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.simBtn, styles.simBtnHighlight]}
+                  onPress={() => onSetManualSteps?.(10000)}
+                >
+                  <Text style={styles.simBtnTextHighlight}>10k (Cel!)</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.simBtn, styles.simBtnReset]}
+                  onPress={() => onSetManualSteps?.(0)}
+                >
+                  <Text style={styles.simBtnTextReset}>Reset</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            <Text style={styles.sectionHeading}>Jak aplikacja liczy kroki na telefonie?</Text>
             <View style={styles.stepBlock}>
               <Text style={styles.stepNum}>1</Text>
               <View style={styles.stepInfo}>
                 <Text style={styles.stepTitle}>Wbudowany czujnik sprzętowy</Text>
                 <Text style={styles.stepDesc}>
-                  FitTracker korzysta bezpośrednio ze sprzętowego detektora kroków (akcelerometru krokowego) w telefonie, dzięki czemu zlicza kroki od 00:00 bez obciążania baterii.
+                  Na fizycznym smartfonie FitTracker korzysta bezpośrednio ze sprzętowego akcelerometru krokowego, zliczając kroki od godziny 00:00 bez zużywania baterii.
                 </Text>
               </View>
             </View>
@@ -74,14 +115,14 @@ export const PhoneStepsModal: React.FC<PhoneStepsModalProps> = ({
               <View style={styles.stepInfo}>
                 <Text style={styles.stepTitle}>Integracja z ekosystemami zdrowia</Text>
                 <Text style={styles.stepDesc}>
-                  Docelowo dane kroków mogą być agregowane z zegarków (np. Garmin, Galaxy Watch, Apple Watch) przez:
+                  Dane kroków mogą być agregowane także ze smartwatchy (Garmin, Apple Watch, Galaxy Watch) przez:
                 </Text>
                 <Text style={styles.bulletItem}>• <Text style={styles.bold}>Android:</Text> Google Health Connect</Text>
                 <Text style={styles.bulletItem}>• <Text style={styles.bold}>iOS:</Text> Apple HealthKit</Text>
               </View>
             </View>
 
-            {!hasStepPermission && onRequestPermission && (
+            {isPedometerAvailable && !hasStepPermission && onRequestPermission && (
               <CustomButton
                 title="Włącz automatyczne zliczanie kroków"
                 variant="primary"
@@ -155,7 +196,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.04)',
     padding: 12,
     borderRadius: 12,
-    marginBottom: 16,
+    marginBottom: 14,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.08)',
   },
@@ -175,6 +216,66 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: '#D1D5DB',
     flex: 1,
+  },
+  simulationCard: {
+    backgroundColor: 'rgba(59, 130, 246, 0.08)',
+    borderRadius: 12,
+    padding: 14,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(59, 130, 246, 0.25)',
+  },
+  simulationHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 6,
+  },
+  simulationTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#93C5FD',
+  },
+  simulationDesc: {
+    fontSize: 12,
+    color: '#D1D5DB',
+    lineHeight: 18,
+    marginBottom: 12,
+  },
+  simButtonsRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  simBtn: {
+    flex: 1,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    paddingVertical: 8,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  simBtnHighlight: {
+    backgroundColor: 'rgba(16, 185, 129, 0.25)',
+    borderWidth: 1,
+    borderColor: '#10B981',
+  },
+  simBtnReset: {
+    backgroundColor: 'rgba(239, 68, 68, 0.15)',
+  },
+  simBtnText: {
+    color: '#E5E7EB',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  simBtnTextHighlight: {
+    color: '#34D399',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  simBtnTextReset: {
+    color: '#F87171',
+    fontSize: 12,
+    fontWeight: '600',
   },
   sectionHeading: {
     fontSize: 15,

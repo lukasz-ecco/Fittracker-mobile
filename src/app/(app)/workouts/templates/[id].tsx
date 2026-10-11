@@ -163,7 +163,7 @@ export default function EditTemplateScreen() {
       // Jeśli przyszliśmy z dnia planu, synchronizujemy dzień planu z szablonem
       if (workoutId) {
         try {
-          await apiClient.patch(`/training-plans/workouts/${workoutId}`, {
+          await apiClient.patch(`/training-plans/days/${workoutId}`, {
             syncWithTemplate: true,
           });
         } catch (e) {

@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet, ScrollView, RefreshControl, ActivityIndicator, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, RefreshControl, ActivityIndicator, TouchableOpacity, Image } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { GradientBackground } from '../../components/ui/GradientBackground';
@@ -10,6 +10,7 @@ import { TodayPlanCard } from '../../components/dashboard/TodayPlanCard';
 import { TodayCompletedCard } from '../../components/dashboard/TodayCompletedCard';
 import { StepsTrackerCard } from '../../components/dashboard/StepsTrackerCard';
 import { WeightTrackerCard } from '../../components/dashboard/WeightTrackerCard';
+import apiClient from '../../api/client';
 import { useRouter } from 'expo-router';
 
 export default function DashboardScreen() {
@@ -23,6 +24,7 @@ export default function DashboardScreen() {
     onRefresh,
     recordWeight,
     steps,
+    setManualSteps,
     dailyGoal,
     caloriesBurned,
     distanceKm,
@@ -31,6 +33,31 @@ export default function DashboardScreen() {
     isTrackingLive,
     requestPedometerPermission,
   } = useDashboard();
+
+  const todayFormatted = React.useMemo(() => {
+    const d = new Date();
+    const days = ['Niedziela', 'Poniedziałek', 'Wtorek', 'Środa', 'Czwartek', 'Piątek', 'Sobota'];
+    const months = ['stycznia', 'lutego', 'marca', 'kwietnia', 'maja', 'czerwca', 'lipca', 'sierpnia', 'września', 'października', 'listopada', 'grudnia'];
+    return `${days[d.getDay()]}, ${d.getDate()} ${months[d.getMonth()]}`.toUpperCase();
+  }, []);
+
+  const userInitials = React.useMemo(() => {
+    if (!user?.name) return 'U';
+    const first = user.name.charAt(0).toUpperCase();
+    const last = user.surrname ? user.surrname.charAt(0).toUpperCase() : '';
+    return `${first}${last}`;
+  }, [user]);
+
+  const avatarUrl = React.useMemo(() => {
+    if (!user?.profilePicture) return null;
+    if (user.profilePicture.startsWith('http')) return user.profilePicture;
+    const base = apiClient.defaults.baseURL?.replace(/\/api\/?$/, '') || 'http://10.0.2.2:80';
+    const clean = user.profilePicture.startsWith('/') ? user.profilePicture : `/${user.profilePicture}`;
+    if (!clean.includes('/uploads/')) {
+      return `${base}/uploads/avatars${clean}`;
+    }
+    return `${base}${clean}`;
+  }, [user]);
 
   return (
     <GradientBackground>
@@ -42,24 +69,32 @@ export default function DashboardScreen() {
             <RefreshControl
               refreshing={isRefreshing}
               onRefresh={onRefresh}
-              tintColor="#3B82F6"
-              colors={['#3B82F6']}
+              tintColor="#10B981"
+              colors={['#10B981']}
             />
           }
         >
           {/* Górny pasek powitania */}
           <View style={styles.header}>
-            <View>
+            <View style={styles.headerTextWrap}>
+              <Text style={styles.dateStamp}>{todayFormatted}</Text>
               <Text style={styles.greeting}>Witaj ponownie,</Text>
-              <Text style={styles.name}>
+              <Text style={styles.name} numberOfLines={1}>
                 {user?.name ? `${user.name} ${user.surrname || ''}`.trim() : 'Użytkowniku'}
               </Text>
             </View>
             <TouchableOpacity
               style={styles.profileBtn}
               onPress={() => router.push('/profile')}
+              activeOpacity={0.8}
             >
-              <Ionicons name="person-circle-outline" size={32} color="#9CA3AF" />
+              <View style={styles.avatarCircle}>
+                {avatarUrl ? (
+                  <Image source={{ uri: avatarUrl }} style={styles.avatarImage} />
+                ) : (
+                  <Text style={styles.avatarText}>{userInitials}</Text>
+                )}
+              </View>
             </TouchableOpacity>
           </View>
 
@@ -104,6 +139,7 @@ export default function DashboardScreen() {
                 hasStepPermission={hasStepPermission}
                 isTrackingLive={isTrackingLive}
                 onRequestPermission={requestPedometerPermission}
+                onSetManualSteps={setManualSteps}
               />
 
               {/* 4. Waga, parametry ciała i wykres trendu */}
@@ -135,10 +171,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 20,
   },
+  headerTextWrap: {
+    flex: 1,
+    marginRight: 14,
+  },
+  dateStamp: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#10B981',
+    letterSpacing: 1,
+    marginBottom: 4,
+  },
   greeting: {
-    fontSize: 14,
+    fontSize: 13,
     color: '#9CA3AF',
-    marginBottom: 2,
+    fontWeight: '500',
   },
   name: {
     fontSize: 24,
@@ -147,14 +194,33 @@ const styles = StyleSheet.create({
     letterSpacing: -0.3,
   },
   profileBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 6,
+    elevation: 4,
+  },
+  avatarCircle: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    backgroundColor: 'rgba(16, 185, 129, 0.2)',
     justifyContent: 'center',
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
+    borderWidth: 1.5,
+    borderColor: '#10B981',
+    overflow: 'hidden',
+  },
+  avatarImage: {
+    width: '100%',
+    height: '100%',
+    borderRadius: 23,
+  },
+  avatarText: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#34D399',
+    letterSpacing: 0.5,
   },
   loaderContainer: {
     paddingVertical: 50,

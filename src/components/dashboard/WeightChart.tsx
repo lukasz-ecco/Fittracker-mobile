@@ -1,5 +1,5 @@
-import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import React, { useState } from 'react';
+import { View, Text, StyleSheet, LayoutChangeEvent } from 'react-native';
 import { WeightLogEntry } from '../../types/dashboard';
 
 interface WeightChartProps {
@@ -8,6 +8,8 @@ interface WeightChartProps {
 }
 
 export const WeightChart: React.FC<WeightChartProps> = ({ history, weightChange }) => {
+  const [containerWidth, setContainerWidth] = useState<number>(320);
+
   if (!history || history.length < 2) {
     return (
       <View style={styles.emptyContainer}>
@@ -18,19 +20,66 @@ export const WeightChart: React.FC<WeightChartProps> = ({ history, weightChange 
     );
   }
 
-  // Bierzemy ostatnie max 7-10 punktów, żeby zmieściły się czytelnie na ekranie telefonu
-  const visiblePoints = history.slice(-8);
+  // Ostatnie max 7 punktów, aby wykres liniowy był przejrzysty na ekranie smartfona
+  const visiblePoints = history.slice(-7);
   const weights = visiblePoints.map((p) => p.weight);
-  const minWeight = Math.min(...weights);
-  const maxWeight = Math.max(...weights);
+  const rawMin = Math.min(...weights);
+  const rawMax = Math.max(...weights);
+  
+  // Zapewniamy bufor od góry i dołu, żeby linia nie dotykała krawędzi
+  const diff = rawMax - rawMin;
+  const paddingBuffer = diff === 0 ? 1 : diff * 0.15;
+  const minWeight = rawMin - paddingBuffer;
+  const maxWeight = rawMax + paddingBuffer;
   const range = maxWeight - minWeight === 0 ? 1 : maxWeight - minWeight;
 
-  const chartHeight = 110;
+  const chartHeight = 140;
+  const paddingTop = 32;
+  const paddingBottom = 28;
+  const paddingHorizontal = 26;
+
+  const drawWidth = Math.max(containerWidth - paddingHorizontal * 2, 100);
+  const drawHeight = chartHeight - paddingTop - paddingBottom;
+  const numPoints = visiblePoints.length;
+
+  // Obliczenie współrzędnych (x, y) dla każdego punktu
+  const coords = visiblePoints.map((point, idx) => {
+    const x = paddingHorizontal + (numPoints === 1 ? drawWidth / 2 : (idx / (numPoints - 1)) * drawWidth);
+    const normalized = (point.weight - minWeight) / range;
+    const y = paddingTop + (1 - normalized) * drawHeight;
+
+    let dateFormatted = point.date;
+    try {
+      const parts = point.date.split('-');
+      if (parts.length === 3) {
+        dateFormatted = `${parts[2]}.${parts[1]}`;
+      }
+    } catch (e) {}
+
+    return {
+      id: point.id || idx,
+      weight: point.weight,
+      dateFormatted,
+      x,
+      y,
+      isLast: idx === numPoints - 1,
+    };
+  });
+
+  const handleLayout = (event: LayoutChangeEvent) => {
+    const width = event.nativeEvent.layout.width;
+    if (width > 50 && width !== containerWidth) {
+      setContainerWidth(width);
+    }
+  };
 
   return (
-    <View style={styles.container}>
+    <View style={styles.container} onLayout={handleLayout}>
       <View style={styles.chartHeader}>
-        <Text style={styles.chartTitle}>Historia zmian (ostatnie wpisy)</Text>
+        <View style={styles.headerLeft}>
+          <Text style={styles.chartTitle}>Trend wagi (wykres liniowy)</Text>
+          <Text style={styles.chartSubtitle}>Ostatnie {visiblePoints.length} pomiarów</Text>
+        </View>
         <Text
           style={[
             styles.trendBadge,
@@ -41,42 +90,124 @@ export const WeightChart: React.FC<WeightChartProps> = ({ history, weightChange 
         </Text>
       </View>
 
-      <View style={[styles.chartArea, { height: chartHeight }]}>
-        {visiblePoints.map((point, idx) => {
-          // Normalizacja wysokości słupka od 25% do 95%
-          const normalized = (point.weight - minWeight) / range;
-          const barHeightPercent = Math.round(25 + normalized * 65);
-          const isLast = idx === visiblePoints.length - 1;
+      <View style={[styles.chartWrapper, { height: chartHeight }]}>
+        {/* Poziome siatki pomocnicze (Grid lines) */}
+        <View style={[styles.gridLine, { top: paddingTop }]} />
+        <View style={[styles.gridLine, { top: paddingTop + drawHeight / 2 }]} />
+        <View style={[styles.gridLine, { top: paddingTop + drawHeight }]} />
 
-          // Formatowanie daty: np. 15.09
-          let dateFormatted = point.date;
-          try {
-            const parts = point.date.split('-');
-            if (parts.length === 3) {
-              dateFormatted = `${parts[2]}.${parts[1]}`;
-            }
-          } catch (e) {}
+        {/* Odcinki linii łączące kolejne punkty (Line Segments) */}
+        {coords.map((p1, idx) => {
+          if (idx === coords.length - 1) return null;
+          const p2 = coords[idx + 1];
+
+          const dx = p2.x - p1.x;
+          const dy = p2.y - p1.y;
+          const length = Math.sqrt(dx * dx + dy * dy);
+          const angle = (Math.atan2(dy, dx) * 180) / Math.PI;
+
+          const centerX = (p1.x + p2.x) / 2;
+          const centerY = (p1.y + p2.y) / 2;
 
           return (
-            <View key={point.id || idx} style={styles.barColumn}>
-              <Text style={[styles.barValueText, isLast && styles.barValueTextActive]}>
-                {point.weight}
-              </Text>
-              <View style={styles.barTrack}>
-                <View
-                  style={[
-                    styles.barFill,
-                    { height: `${barHeightPercent}%` },
-                    isLast ? styles.barFillActive : styles.barFillNormal,
-                  ]}
-                />
-              </View>
-              <Text style={[styles.barDateText, isLast && styles.barDateTextActive]}>
-                {dateFormatted}
-              </Text>
-            </View>
+            <View
+              key={`line-${idx}`}
+              style={{
+                position: 'absolute',
+                left: centerX - length / 2,
+                top: centerY - 1.5,
+                width: length,
+                height: 3,
+                backgroundColor: '#10B981',
+                borderRadius: 2,
+                transform: [{ rotate: `${angle}deg` }],
+              }}
+            />
           );
         })}
+
+        {/* Pionowe linie prowadzące do osi oraz punkty pomiarowe z etykietami */}
+        {coords.map((pt) => (
+          <React.Fragment key={`point-${pt.id}`}>
+            {/* Pionowa linia zrzutowa w dół */}
+            <View
+              style={[
+                styles.dropLine,
+                {
+                  left: pt.x - 0.5,
+                  top: pt.y,
+                  height: chartHeight - pt.y - 18,
+                  opacity: pt.isLast ? 0.35 : 0.12,
+                },
+              ]}
+            />
+
+            {/* Etykieta wagi nad punktem */}
+            <View
+              style={[
+                styles.valueLabelContainer,
+                {
+                  left: pt.x - 24,
+                  top: pt.y - 24,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.valueLabelText,
+                  pt.isLast && styles.valueLabelTextActive,
+                ]}
+              >
+                {pt.weight}
+              </Text>
+            </View>
+
+            {/* Pulsujący pierścień / Halo wokół ostatniego punktu */}
+            {pt.isLast && (
+              <View
+                style={[
+                  styles.activePointHalo,
+                  {
+                    left: pt.x - 12,
+                    top: pt.y - 12,
+                  },
+                ]}
+              />
+            )}
+
+            {/* Kropka punktu pomiarowego */}
+            <View
+              style={[
+                styles.pointDot,
+                pt.isLast ? styles.pointDotActive : styles.pointDotNormal,
+                {
+                  left: pt.x - (pt.isLast ? 6 : 5),
+                  top: pt.y - (pt.isLast ? 6 : 5),
+                },
+              ]}
+            />
+
+            {/* Data pod punktem */}
+            <View
+              style={[
+                styles.dateLabelContainer,
+                {
+                  left: pt.x - 20,
+                  bottom: 2,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.dateLabelText,
+                  pt.isLast && styles.dateLabelTextActive,
+                ]}
+              >
+                {pt.dateFormatted}
+              </Text>
+            </View>
+          </React.Fragment>
+        ))}
       </View>
     </View>
   );
@@ -86,10 +217,10 @@ const styles = StyleSheet.create({
   container: {
     marginTop: 12,
     backgroundColor: 'rgba(255, 255, 255, 0.03)',
-    borderRadius: 12,
-    padding: 12,
+    borderRadius: 14,
+    padding: 14,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.06)',
+    borderColor: 'rgba(255, 255, 255, 0.07)',
   },
   emptyContainer: {
     paddingVertical: 14,
@@ -106,19 +237,27 @@ const styles = StyleSheet.create({
   chartHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
+    alignItems: 'flex-start',
+    marginBottom: 6,
+  },
+  headerLeft: {
+    flex: 1,
   },
   chartTitle: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#9CA3AF',
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#E5E7EB',
+  },
+  chartSubtitle: {
+    fontSize: 11,
+    color: '#6B7280',
+    marginTop: 2,
   },
   trendBadge: {
     fontSize: 12,
     fontWeight: '700',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
     borderRadius: 6,
   },
   trendDown: {
@@ -133,53 +272,76 @@ const styles = StyleSheet.create({
     color: '#9CA3AF',
     backgroundColor: 'rgba(255, 255, 255, 0.08)',
   },
-  chartArea: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    justifyContent: 'space-between',
-    paddingHorizontal: 4,
-  },
-  barColumn: {
-    flex: 1,
-    alignItems: 'center',
-    height: '100%',
-    justifyContent: 'flex-end',
-  },
-  barValueText: {
-    fontSize: 10,
-    fontWeight: '600',
-    color: '#9CA3AF',
-    marginBottom: 4,
-  },
-  barValueTextActive: {
-    color: '#10B981',
-    fontWeight: '700',
-  },
-  barTrack: {
-    width: 14,
-    flex: 1,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
-    borderRadius: 7,
-    justifyContent: 'flex-end',
-    overflow: 'hidden',
-  },
-  barFill: {
+  chartWrapper: {
+    position: 'relative',
     width: '100%',
-    borderRadius: 7,
+    marginTop: 4,
   },
-  barFillNormal: {
-    backgroundColor: '#4B5563',
+  gridLine: {
+    position: 'absolute',
+    left: 10,
+    right: 10,
+    height: 1,
+    backgroundColor: 'rgba(255, 255, 255, 0.04)',
   },
-  barFillActive: {
+  dropLine: {
+    position: 'absolute',
+    width: 1,
     backgroundColor: '#10B981',
   },
-  barDateText: {
-    fontSize: 9,
-    color: '#6B7280',
-    marginTop: 6,
+  valueLabelContainer: {
+    position: 'absolute',
+    width: 48,
+    alignItems: 'center',
   },
-  barDateTextActive: {
-    color: '#E5E7EB',
+  valueLabelText: {
+    fontSize: 11,
     fontWeight: '600',
+    color: '#9CA3AF',
+  },
+  valueLabelTextActive: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#34D399',
+  },
+  activePointHalo: {
+    position: 'absolute',
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: 'rgba(16, 185, 129, 0.25)',
+  },
+  pointDot: {
+    position: 'absolute',
+  },
+  pointDotNormal: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: '#111827',
+    borderWidth: 2,
+    borderColor: '#10B981',
+  },
+  pointDotActive: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    backgroundColor: '#34D399',
+    borderWidth: 2.5,
+    borderColor: '#064E3B',
+  },
+  dateLabelContainer: {
+    position: 'absolute',
+    width: 40,
+    alignItems: 'center',
+  },
+  dateLabelText: {
+    fontSize: 10,
+    color: '#6B7280',
+    fontWeight: '500',
+  },
+  dateLabelTextActive: {
+    color: '#E5E7EB',
+    fontWeight: '700',
   },
 });

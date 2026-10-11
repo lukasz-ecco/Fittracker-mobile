@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Card } from '../ui/Card';
 import { Badge } from '../ui/Badge';
@@ -13,7 +13,7 @@ interface TodayPlanCardProps {
   onRefresh?: () => void;
 }
 
-export const TodayPlanCard: React.FC<TodayPlanCardProps> = ({ planData, onRefresh }) => {
+export const TodayPlanCard: React.FC<TodayPlanCardProps> = ({ planData }) => {
   const router = useRouter();
   const { isStarting, startWorkoutFromPlan } = usePlanWorkoutLauncher();
 
@@ -25,8 +25,8 @@ export const TodayPlanCard: React.FC<TodayPlanCardProps> = ({ planData, onRefres
             <Ionicons name="calendar-outline" size={24} color="#60A5FA" />
           </View>
           <View style={styles.headerTextWrap}>
-            <Text style={styles.sectionTitle}>Plan na dzisiaj</Text>
-            <Text style={styles.subText}>Brak aktywnego planu treningowego</Text>
+            <Text style={styles.sectionTitle}>Plan Treningowy</Text>
+            <Text style={styles.subText}>Brak aktywnego planu</Text>
           </View>
         </View>
         <Text style={styles.emptyDesc}>
@@ -48,7 +48,6 @@ export const TodayPlanCard: React.FC<TodayPlanCardProps> = ({ planData, onRefres
   const activityType = recommendedWorkout?.activityType;
   const exercisesCount = recommendedWorkout?.workoutExercises?.length || 0;
 
-  // Statusy i kolory
   const isOverdue = status === 'OVERDUE';
   const isToday = status === 'TODAY';
 
@@ -57,10 +56,10 @@ export const TodayPlanCard: React.FC<TodayPlanCardProps> = ({ planData, onRefres
       return <Badge variant="danger" label="Zaległy trening" icon={<Ionicons name="alert-circle" size={14} color="#EF4444" />} />;
     }
     if (isRest) {
-      return <Badge variant="success" label="Dzień regeneracji" icon={<Ionicons name="bed-outline" size={14} color="#10B981" />} />;
+      return <Badge variant="success" label="Regeneracja" icon={<Ionicons name="bed-outline" size={14} color="#10B981" />} />;
     }
     if (isToday) {
-      return <Badge variant="success" label="Dzisiaj trening" icon={<Ionicons name="flash" size={14} color="#10B981" />} />;
+      return <Badge variant="success" label="Dzisiaj" icon={<Ionicons name="flash" size={14} color="#10B981" />} />;
     }
     return <Badge variant="info" label="Kolejny w cyklu" icon={<Ionicons name="arrow-forward-circle" size={14} color="#3B82F6" />} />;
   };
@@ -80,14 +79,16 @@ export const TodayPlanCard: React.FC<TodayPlanCardProps> = ({ planData, onRefres
     <Card style={[styles.card, isOverdue && styles.cardOverdue]} blurIntensity={30}>
       <View style={styles.header}>
         <View style={[styles.iconCircle, isOverdue ? styles.iconOverdue : (isRest ? styles.iconRest : styles.iconWorkout)]}>
-          <Ionicons name={getActivityIcon() as any} size={24} color={isOverdue ? '#F87171' : (isRest ? '#34D399' : '#60A5FA')} />
+          <Ionicons
+            name={getActivityIcon() as any}
+            size={24}
+            color={isOverdue ? '#F87171' : (isRest ? '#34D399' : '#60A5FA')}
+          />
         </View>
         <View style={styles.headerTextWrap}>
-          <View style={styles.titleRow}>
-            <Text style={styles.sectionTitle} numberOfLines={1}>
-              {recommendedWorkout?.name || 'Trening z planu'}
-            </Text>
-          </View>
+          <Text style={styles.sectionTitle} numberOfLines={1}>
+            {recommendedWorkout?.name || 'Trening z planu'}
+          </Text>
           <Text style={styles.planName}>Plan: {plan?.name}</Text>
         </View>
         {getStatusBadge()}
@@ -95,7 +96,6 @@ export const TodayPlanCard: React.FC<TodayPlanCardProps> = ({ planData, onRefres
 
       <Text style={styles.reasonText}>{reason}</Text>
 
-      {/* Podgląd parametrów / ćwiczeń */}
       {isRest ? (
         <View style={styles.restBox}>
           <Ionicons name="sparkles-outline" size={20} color="#10B981" />
@@ -108,17 +108,21 @@ export const TodayPlanCard: React.FC<TodayPlanCardProps> = ({ planData, onRefres
       ) : (
         <View style={styles.workoutMetaRow}>
           <View style={styles.metaItem}>
-            <Ionicons name="barbell-outline" size={16} color="#9CA3AF" />
+            <View style={styles.metaIconWrap}>
+              <Ionicons name="barbell-outline" size={14} color="#60A5FA" />
+            </View>
             <Text style={styles.metaText}>{exercisesCount} ćwiczeń</Text>
           </View>
+          <View style={styles.metaDivider} />
           <View style={styles.metaItem}>
-            <Ionicons name="calendar-outline" size={16} color="#9CA3AF" />
+            <View style={styles.metaIconWrap}>
+              <Ionicons name="calendar-outline" size={14} color="#A78BFA" />
+            </View>
             <Text style={styles.metaText}>Dzień {recommendedWorkout?.dayNumber} cyklu</Text>
           </View>
         </View>
       )}
 
-      {/* Akcje */}
       {!isRest && recommendedWorkout && (
         <View style={styles.actionsRow}>
           <CustomButton
@@ -139,7 +143,8 @@ export const TodayPlanCard: React.FC<TodayPlanCardProps> = ({ planData, onRefres
 const styles = StyleSheet.create({
   card: {
     marginBottom: 16,
-    padding: 16,
+    padding: 18,
+    borderRadius: 20,
   },
   cardOverdue: {
     borderColor: 'rgba(239, 68, 68, 0.4)',
@@ -147,38 +152,40 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 12,
+    marginBottom: 14,
   },
   iconCircle: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: 'rgba(59, 130, 246, 0.15)',
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(59, 130, 246, 0.25)',
   },
   iconWorkout: {
-    backgroundColor: 'rgba(59, 130, 246, 0.18)',
+    backgroundColor: 'rgba(59, 130, 246, 0.15)',
+    borderColor: 'rgba(59, 130, 246, 0.25)',
   },
   iconRest: {
-    backgroundColor: 'rgba(16, 185, 129, 0.18)',
+    backgroundColor: 'rgba(16, 185, 129, 0.15)',
+    borderColor: 'rgba(16, 185, 129, 0.25)',
   },
   iconOverdue: {
-    backgroundColor: 'rgba(239, 68, 68, 0.2)',
+    backgroundColor: 'rgba(239, 68, 68, 0.15)',
+    borderColor: 'rgba(239, 68, 68, 0.3)',
   },
   headerTextWrap: {
     flex: 1,
     marginRight: 8,
   },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
   sectionTitle: {
     fontSize: 17,
     fontWeight: '700',
     color: '#F9FAFB',
+    letterSpacing: 0.1,
   },
   planName: {
     fontSize: 12,
@@ -190,23 +197,23 @@ const styles = StyleSheet.create({
     color: '#9CA3AF',
   },
   emptyDesc: {
-    fontSize: 14,
-    color: '#D1D5DB',
-    lineHeight: 20,
+    fontSize: 13,
+    color: '#9CA3AF',
+    lineHeight: 19,
     marginBottom: 14,
   },
   reasonText: {
-    fontSize: 14,
+    fontSize: 13,
     color: '#E5E7EB',
-    lineHeight: 20,
+    lineHeight: 19,
     marginBottom: 12,
   },
   restBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(16, 185, 129, 0.12)',
+    backgroundColor: 'rgba(16, 185, 129, 0.1)',
     padding: 12,
-    borderRadius: 10,
+    borderRadius: 14,
     borderWidth: 1,
     borderColor: 'rgba(16, 185, 129, 0.25)',
     gap: 10,
@@ -221,21 +228,37 @@ const styles = StyleSheet.create({
   workoutMetaRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 16,
+    justifyContent: 'space-between',
     marginBottom: 14,
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
-    padding: 10,
-    borderRadius: 8,
+    backgroundColor: 'rgba(255, 255, 255, 0.03)',
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.06)',
   },
   metaItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 7,
+  },
+  metaIconWrap: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   metaText: {
-    fontSize: 13,
-    color: '#D1D5DB',
-    fontWeight: '500',
+    fontSize: 12,
+    color: '#E5E7EB',
+    fontWeight: '600',
+  },
+  metaDivider: {
+    width: 1,
+    height: 18,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
   },
   actionsRow: {
     marginTop: 2,

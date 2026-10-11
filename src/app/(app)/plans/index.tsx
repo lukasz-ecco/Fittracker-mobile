@@ -82,7 +82,7 @@ export default function PlansScreen() {
                       variant="info"
                       size="sm"
                       icon={<Ionicons name="calendar-outline" size={13} color="#60A5FA" />}
-                      label={`Cykl: ${activePlan.cycleDays || (activePlan.workouts ? new Set(activePlan.workouts.map((w) => w.dayNumber)).size : 7)} dni`}
+                      label={`Cykl: ${activePlan.cycleDays || (activePlan.days ? new Set(activePlan.days.map((d) => d.dayNumber)).size : 7)} dni`}
                     />
                     {activePlan.creator && activePlan.creator.id !== activePlan.user?.id ? (
                       <Badge
@@ -100,11 +100,11 @@ export default function PlansScreen() {
 
                 {/* Dni aktywnego cyklu */}
                 <View style={styles.daysList}>
-                  {activePlan.workouts && activePlan.workouts.length > 0 ? (
-                    activePlan.workouts.map((w, idx) => (
+                  {activePlan.days && activePlan.days.length > 0 ? (
+                    activePlan.days.map((day, idx) => (
                       <PlanDayCard
-                        key={w.id || idx}
-                        workout={w}
+                        key={day.id || idx}
+                        day={day}
                         dayIndex={idx}
                         onEdit={() => router.push(`/plans/${activePlan.id}` as any)}
                       />

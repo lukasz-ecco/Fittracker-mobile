@@ -127,14 +127,28 @@ export function useDashboard() {
     initPedometer();
   }, [fetchDashboardData, initPedometer]);
 
-  // Dodanie nowego pomiaru wagi
-  const recordWeight = useCallback(async (weight: number, date?: string, notes?: string): Promise<boolean> => {
+  // Dodanie lub aktualizacja pomiaru wagi
+  const recordWeight = useCallback(async (
+    weight: number,
+    date?: string,
+    notes?: string,
+    editId?: number | null
+  ): Promise<boolean> => {
     try {
-      const response = await apiClient.post<WeightLogEntry>('/weight-logs', {
-        weight,
-        date: date || new Date().toISOString().split('T')[0],
-        notes,
-      });
+      let response;
+      if (editId) {
+        response = await apiClient.put<WeightLogEntry>(`/weight-logs/${editId}`, {
+          weight,
+          notes,
+        });
+      } else {
+        response = await apiClient.post<WeightLogEntry>('/weight-logs', {
+          weight,
+          date: date || new Date().toISOString().split('T')[0],
+          notes,
+          allowUpdate: true,
+        });
+      }
 
       if (response.status === 201 || response.status === 200) {
         // Aktualizacja lokalnego stanu
@@ -149,11 +163,15 @@ export function useDashboard() {
       console.error('Error saving weight:', err);
       return false;
     }
-  }, [fetchDashboardData, updateUser]);
+  }, [fetchDashboardData, updateUser, user]);
 
   // Szacunki
   const caloriesBurned = Math.round(steps * 0.04);
   const distanceKm = Number(((steps * 0.75) / 1000).toFixed(2));
+
+  const setManualSteps = useCallback((count: number) => {
+    setSteps(Math.max(0, count));
+  }, []);
 
   return {
     data,
@@ -163,6 +181,7 @@ export function useDashboard() {
     onRefresh,
     recordWeight,
     steps,
+    setManualSteps,
     dailyGoal,
     caloriesBurned,
     distanceKm,

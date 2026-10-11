@@ -6,30 +6,35 @@ import { Card } from '../ui/Card';
 import { CustomButton } from '../ui/CustomButton';
 import { Badge } from '../ui/Badge';
 import { FullWorkout } from '../../types/workout';
-import { ActivityType, ACTIVITY_LABELS, ACTIVITY_ICONS } from '../../types/trainingPlan';
+import { ActivityType, ACTIVITY_LABELS, ACTIVITY_ICONS, PlanDay } from '../../types/trainingPlan';
 
 interface Props {
-  workout: FullWorkout;
+  day?: PlanDay;
+  workout?: FullWorkout | PlanDay;
   dayIndex: number;
   isReadOnly?: boolean;
-  onEdit?: (workout: FullWorkout) => void;
+  onEdit?: (item: any) => void;
 }
 
-export default function PlanDayCard({ workout, dayIndex, isReadOnly, onEdit }: Props) {
+export default function PlanDayCard({ day, workout, dayIndex, isReadOnly, onEdit }: Props) {
   const router = useRouter();
   const [isExpanded, setIsExpanded] = useState(false);
-  const isRest = workout.isRestDay;
-  const dayNumber = workout.dayNumber || dayIndex + 1;
-  const exerciseCount = workout.workoutExercises ? workout.workoutExercises.length : 0;
-  const actType = (workout.activityType as ActivityType) || (isRest ? 'FULL_REST' : 'WORKOUT');
+  const currentDay = day || workout;
+  if (!currentDay) return null;
+
+  const isRest = currentDay.isRestDay;
+  const dayNumber = currentDay.dayNumber || dayIndex + 1;
+  const exercises = (currentDay as any).exercises || (currentDay as any).workoutExercises || [];
+  const exerciseCount = exercises.length;
+  const actType = (currentDay.activityType as ActivityType) || (isRest ? 'FULL_REST' : 'WORKOUT');
   const isActiveRecovery = isRest && actType !== 'FULL_REST';
   const iconName = (ACTIVITY_ICONS[actType] || (isRest ? 'leaf' : 'barbell')) as any;
 
   const handleEdit = () => {
     if (onEdit) {
-      onEdit(workout);
+      onEdit(currentDay);
     } else {
-      router.push(`/workouts/${workout.id}`);
+      router.push(`/workouts/${currentDay.id}`);
     }
   };
 
@@ -53,7 +58,7 @@ export default function PlanDayCard({ workout, dayIndex, isReadOnly, onEdit }: P
             <View style={{ flex: 1 }}>
               <Text style={styles.dayLabel}>Dzień {dayNumber}</Text>
               <Text style={styles.restTitle}>
-                {workout.name || (isActiveRecovery ? ACTIVITY_LABELS[actType] : 'Dzień regeneracji')}
+                {currentDay.name || (isActiveRecovery ? ACTIVITY_LABELS[actType] : 'Dzień regeneracji')}
               </Text>
             </View>
           </View>
@@ -65,27 +70,27 @@ export default function PlanDayCard({ workout, dayIndex, isReadOnly, onEdit }: P
         </View>
 
         {/* Metryki lekkiej aktywności */}
-        {isActiveRecovery && (workout.plannedDurationMinutes || workout.plannedDistanceKm) && (
+        {isActiveRecovery && (currentDay.plannedDurationMinutes || currentDay.plannedDistanceKm) && (
           <View style={styles.metaRow}>
-            {workout.plannedDurationMinutes && (
+            {currentDay.plannedDurationMinutes && (
               <View style={styles.metaChip}>
                 <Ionicons name="time-outline" size={13} color="#D1D5DB" style={{ marginRight: 4 }} />
-                <Text style={styles.metaChipText}>{workout.plannedDurationMinutes} min</Text>
+                <Text style={styles.metaChipText}>{currentDay.plannedDurationMinutes} min</Text>
               </View>
             )}
-            {workout.plannedDistanceKm && (
+            {currentDay.plannedDistanceKm && (
               <View style={styles.metaChip}>
                 <Ionicons name="navigate-outline" size={13} color="#D1D5DB" style={{ marginRight: 4 }} />
-                <Text style={styles.metaChipText}>{workout.plannedDistanceKm} km</Text>
+                <Text style={styles.metaChipText}>{currentDay.plannedDistanceKm} km</Text>
               </View>
             )}
           </View>
         )}
 
-        {workout.description ? (
+        {currentDay.description ? (
           <View style={styles.notesContainer}>
             <Ionicons name="information-circle-outline" size={16} color="#9CA3AF" style={{ marginRight: 6 }} />
-            <Text style={styles.notesText}>{workout.description}</Text>
+            <Text style={styles.notesText}>{currentDay.description}</Text>
           </View>
         ) : (
           <Text style={styles.defaultRestHint}>
@@ -121,7 +126,7 @@ export default function PlanDayCard({ workout, dayIndex, isReadOnly, onEdit }: P
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.dayLabel}>Dzień {dayNumber}</Text>
-            <Text style={styles.workoutTitle}>{workout.name}</Text>
+            <Text style={styles.workoutTitle}>{currentDay.name}</Text>
           </View>
         </View>
         <Badge
@@ -131,29 +136,32 @@ export default function PlanDayCard({ workout, dayIndex, isReadOnly, onEdit }: P
         />
       </View>
 
-      {workout.description && (
+      {currentDay.description && (
         <View style={styles.notesContainer}>
           <Ionicons name="document-text-outline" size={16} color="#9CA3AF" style={{ marginRight: 6 }} />
-          <Text style={styles.notesText}>{workout.description}</Text>
+          <Text style={styles.notesText}>{currentDay.description}</Text>
         </View>
       )}
 
-      {workout.workoutExercises && workout.workoutExercises.length > 0 && (
+      {exercises && exercises.length > 0 && (
         <View style={styles.exercisePreviewList}>
-          {(isExpanded ? workout.workoutExercises : workout.workoutExercises.slice(0, 3)).map(
-            (we, idx) => (
-              <View key={we.id || idx} style={styles.exerciseItemRow}>
-                <View style={styles.bulletDot} />
-                <Text style={styles.exerciseItemName} numberOfLines={1}>
-                  {we.exercise.name}
-                </Text>
-                <Text style={styles.exerciseSetsInfo}>
-                  {we.workoutExerciseSets?.length || 0} serii
-                </Text>
-              </View>
-            )
+          {(isExpanded ? exercises : exercises.slice(0, 3)).map(
+            (we: any, idx: number) => {
+              const sets = we.sets || we.workoutExerciseSets || [];
+              return (
+                <View key={we.id || idx} style={styles.exerciseItemRow}>
+                  <View style={styles.bulletDot} />
+                  <Text style={styles.exerciseItemName} numberOfLines={1}>
+                    {we.exercise?.name}
+                  </Text>
+                  <Text style={styles.exerciseSetsInfo}>
+                    {sets.length} serii
+                  </Text>
+                </View>
+              );
+            }
           )}
-          {workout.workoutExercises.length > 3 && (
+          {exercises.length > 3 && (
             <TouchableOpacity
               style={styles.expandToggleBtn}
               onPress={() => setIsExpanded((prev) => !prev)}
@@ -162,7 +170,7 @@ export default function PlanDayCard({ workout, dayIndex, isReadOnly, onEdit }: P
               <Text style={styles.moreExercisesText}>
                 {isExpanded
                   ? 'Zwiń ćwiczenia'
-                  : `+ ${workout.workoutExercises.length - 3} więcej ćwiczeń...`}
+                  : `+ ${exercises.length - 3} więcej ćwiczeń...`}
               </Text>
               <Ionicons
                 name={isExpanded ? 'chevron-up' : 'chevron-down'}

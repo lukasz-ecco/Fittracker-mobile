@@ -1,4 +1,4 @@
-import { FullWorkout } from './workout';
+import { Exercise } from './workout';
 
 export interface PlanUserSummary {
   id: number;
@@ -42,6 +42,40 @@ export const ACTIVITY_ICONS: Record<ActivityType, string> = {
   OTHER: 'heart-half',
 };
 
+export interface PlanDayExerciseSet {
+  id: number;
+  setNumber: number;
+  reps: number | null;
+  weight: number | null;
+  tempo: string | null;
+  isDropSet: boolean;
+}
+
+export interface PlanDayExercise {
+  id: number;
+  exercise: Exercise;
+  orderIndex: number;
+  notes: string | null;
+  sets: PlanDayExerciseSet[];
+}
+
+export interface PlanDay {
+  id: number;
+  name: string;
+  description: string | null;
+  dayNumber: number;
+  isRestDay: boolean;
+  activityType: ActivityType | string | null;
+  plannedDurationMinutes: number | null;
+  plannedDistanceKm: number | null;
+  template?: {
+    id: number;
+    name: string;
+    description?: string | null;
+  } | null;
+  exercises?: PlanDayExercise[];
+}
+
 export interface TrainingPlan {
   id: number;
   name: string;
@@ -51,7 +85,7 @@ export interface TrainingPlan {
   createdAt: string;
   user: PlanUserSummary;
   creator?: PlanUserSummary | null;
-  workouts: FullWorkout[];
+  days: PlanDay[];
 }
 
 export interface PlanDayInput {
@@ -64,13 +98,12 @@ export interface PlanDayInput {
   plannedDistanceKm?: number;
   notes?: string;
   templateId?: number;
-  existingWorkoutId?: number;
   template?: {
     id: number;
     name: string;
     description?: string | null;
   } | null;
-  workoutExercises?: any[];
+  exercises?: any[];
 }
 
 export interface CreateTrainingPlanInput {
@@ -79,7 +112,7 @@ export interface CreateTrainingPlanInput {
   cycleDays: number;
   traineeId?: number;
   isActive?: boolean;
-  workouts?: PlanDayInput[];
+  days?: PlanDayInput[];
 }
 
 export interface CycleIntervalActivity {
@@ -111,9 +144,9 @@ export type RecommendationStatus = 'OVERDUE' | 'TODAY' | 'NEXT_IN_CYCLE' | 'EMPT
 
 export interface PlanRecommendationResponse {
   hasActivePlan: boolean;
-  plan?: TrainingPlan;
+  plan?: TrainingPlan | null;
   status?: RecommendationStatus;
   reason?: string;
-  recommendedWorkout?: FullWorkout | null;
-  allPlanWorkouts?: FullWorkout[];
+  recommendedWorkout?: PlanDay | null;
+  allPlanWorkouts?: PlanDay[];
 }

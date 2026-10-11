@@ -3,6 +3,25 @@ import { Alert } from 'react-native';
 import apiClient from '../api/client';
 import { Measurement, BodyPart } from '../types/measurement';
 
+const ANATOMICAL_ORDER = [
+  'szyja',
+  'klatka piersiowa',
+  'ramiona',
+  'przedramiona',
+  'talia',
+  'biodra',
+  'uda',
+  'łydki',
+];
+
+export const getBodyPartOrder = (bp: BodyPart): number => {
+  if (typeof bp.sortOrder === 'number' && bp.sortOrder < 900) {
+    return bp.sortOrder;
+  }
+  const idx = ANATOMICAL_ORDER.indexOf(bp.name.toLowerCase().trim());
+  return idx !== -1 ? (idx + 1) * 10 : 100;
+};
+
 export function useMeasurements() {
   const [measurements, setMeasurements] = useState<Measurement[]>([]);
   const [bodyParts, setBodyParts] = useState<BodyPart[]>([]);
@@ -24,7 +43,11 @@ export function useMeasurements() {
       const mData = measRes.data['hydra:member'] || measRes.data;
       setMeasurements(Array.isArray(mData) ? mData : []);
       const bpData = bpRes.data['hydra:member'] || bpRes.data;
-      setBodyParts(Array.isArray(bpData) ? bpData : []);
+      const rawParts: BodyPart[] = Array.isArray(bpData) ? bpData : [];
+      const cleanedParts = rawParts
+        .filter((bp: BodyPart) => bp.isMeasurable !== false && !bp.name.toLowerCase().includes('cardio') && !bp.name.toLowerCase().includes('plecy'))
+        .sort((a: BodyPart, b: BodyPart) => getBodyPartOrder(a) - getBodyPartOrder(b));
+      setBodyParts(cleanedParts);
     } catch (error) {
       console.error('Błąd pobierania danych:', error);
     } finally {
@@ -47,7 +70,9 @@ export function useMeasurements() {
       groups[m.bodyPart.id].measurements.push(m);
     });
     
-    return Object.values(groups);
+    return Object.values(groups).sort(
+      (a, b) => getBodyPartOrder(a.bodyPart) - getBodyPartOrder(b.bodyPart)
+    );
   }, [measurements]);
 
   const executeDelete = async () => {

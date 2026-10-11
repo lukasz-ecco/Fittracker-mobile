@@ -36,9 +36,10 @@ export function CustomTabBar({ state, descriptors, navigation }: CustomTabBarPro
               }
             };
 
-            let iconName: keyof typeof Ionicons.glyphMap = 'home';
+            let iconName: keyof typeof Ionicons.glyphMap = 'clipboard-outline';
             if (route.name === 'index') iconName = isFocused ? 'home' : 'home-outline';
             if (route.name === 'workouts') iconName = isFocused ? 'barbell' : 'barbell-outline';
+            if (route.name === 'plans') iconName = isFocused ? 'clipboard' : 'clipboard-outline';
             if (route.name === 'trainers') iconName = isFocused ? 'people' : 'people-outline';
             if (route.name === 'trainees') iconName = isFocused ? 'body' : 'body-outline';
             if (route.name === 'profile') iconName = isFocused ? 'person' : 'person-outline';
