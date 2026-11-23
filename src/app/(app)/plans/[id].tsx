@@ -17,10 +17,13 @@ import { Badge } from '../../../components/ui/Badge';
 import PlanDayCard from '../../../components/training-plans/PlanDayCard';
 import AddDayModal from '../../../components/training-plans/AddDayModal';
 import EditDayModal from '../../../components/training-plans/EditDayModal';
+import ProgressionModal from '../../../components/training-plans/ProgressionModal';
 import { RestBetweenWorkoutsIndicator } from '../../../components/training-plans/RestBetweenWorkoutsIndicator';
 import { useTrainingPlans } from '../../../hooks/useTrainingPlans';
 import { useWorkoutTemplates } from '../../../hooks/useWorkoutTemplates';
+import { usePlanProgression } from '../../../hooks/usePlanProgression';
 import { TrainingPlan, PlanDayInput } from '../../../types/trainingPlan';
+import { SaveProgressionDto } from '../../../types/progression';
 import { FullWorkout } from '../../../types/workout';
 import apiClient from '../../../api/client';
 
@@ -31,12 +34,16 @@ export default function PlanDetailsScreen() {
 
   const { fetchPlanDetails, activatePlan, deletePlan, addDayToPlan, isLoading } = useTrainingPlans();
   const { createFromWorkout } = useWorkoutTemplates(false);
+  const { saveProgression, deleteProgression } = usePlanProgression();
 
   const [plan, setPlan] = useState<TrainingPlan | null>(null);
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [isActivating, setIsActivating] = useState(false);
   const [selectedWorkoutToEdit, setSelectedWorkoutToEdit] = useState<any | null>(null);
   const [isEditModalVisible, setIsEditModalVisible] = useState(false);
+
+  const [progressionExercise, setProgressionExercise] = useState<any | null>(null);
+  const [isProgressionModalVisible, setIsProgressionModalVisible] = useState(false);
 
   const loadPlan = useCallback(async () => {
     if (!planId) return;
@@ -45,6 +52,27 @@ export default function PlanDetailsScreen() {
       setPlan(data);
     }
   }, [planId, fetchPlanDetails]);
+
+  const handleOpenProgressionModal = (exercise: any) => {
+    setProgressionExercise(exercise);
+    setIsProgressionModalVisible(true);
+  };
+
+  const handleSaveProgression = async (dto: SaveProgressionDto) => {
+    if (!progressionExercise) return;
+    const res = await saveProgression(progressionExercise.id, dto);
+    if (res) {
+      loadPlan();
+    }
+  };
+
+  const handleDeleteProgression = async () => {
+    if (!progressionExercise) return;
+    const success = await deleteProgression(progressionExercise.id);
+    if (success) {
+      loadPlan();
+    }
+  };
 
   useFocusEffect(
     useCallback(() => {
@@ -246,6 +274,7 @@ export default function PlanDetailsScreen() {
                 workout={day as any}
                 dayIndex={idx}
                 onEdit={handleOpenEditModal}
+                onConfigureProgression={handleOpenProgressionModal}
               />
             ))
           ) : (
@@ -286,6 +315,18 @@ export default function PlanDetailsScreen() {
           onDelete={handleDeleteDay}
           onOpenTemplateEditor={handleOpenTemplateEditor}
           onCreateTemplateFromDay={handleCreateTemplateFromDay}
+        />
+
+        <ProgressionModal
+          visible={isProgressionModalVisible}
+          exerciseName={progressionExercise?.exercise?.name || 'Ćwiczenie'}
+          progression={progressionExercise?.progression}
+          onClose={() => {
+            setIsProgressionModalVisible(false);
+            setProgressionExercise(null);
+          }}
+          onSave={handleSaveProgression}
+          onDelete={progressionExercise?.progression ? handleDeleteProgression : undefined}
         />
       </SafeAreaView>
     </GradientBackground>

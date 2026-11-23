@@ -3,6 +3,7 @@ import { View, StyleSheet, TouchableOpacity, Dimensions } from 'react-native';
 import Animated, { useAnimatedStyle, withSpring } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
+import { StackActions } from '@react-navigation/native';
 
 interface CustomTabBarProps {
   state: any;
@@ -31,8 +32,27 @@ export function CustomTabBar({ state, descriptors, navigation }: CustomTabBarPro
                 canPreventDefault: true,
               });
 
-              if (!isFocused && !event.defaultPrevented) {
-                navigation.navigate(route.name);
+              if (event.defaultPrevented) return;
+
+              if (isFocused) {
+                // Jeśli zakładka jest już aktywna, ponowne kliknięcie resetuje stos do ekranu początkowego
+                if (route.state?.key) {
+                  navigation.dispatch({
+                    ...StackActions.popToTop(),
+                    target: route.state.key,
+                  });
+                } else {
+                  navigation.navigate(route.name, { screen: 'index' });
+                }
+              } else {
+                // Przy przejściu z innej zakładki zawsze otwieramy ekran główny danej zakładki (index)
+                if (route.state?.key) {
+                  navigation.dispatch({
+                    ...StackActions.popToTop(),
+                    target: route.state.key,
+                  });
+                }
+                navigation.navigate(route.name, { screen: 'index' });
               }
             };
 

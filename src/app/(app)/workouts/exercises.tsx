@@ -33,15 +33,16 @@ export default function ExercisesScreen() {
   const [error, setError] = useState<string | null>(null);
 
   const debounceTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
 
-  // Debounce search query
+  // Debounce search query (zwiększony do 400ms)
   useEffect(() => {
     if (debounceTimeoutRef.current) {
       clearTimeout(debounceTimeoutRef.current);
     }
     debounceTimeoutRef.current = setTimeout(() => {
       setDebouncedQuery(searchQuery);
-    }, 300);
+    }, 400);
 
     return () => {
       if (debounceTimeoutRef.current) {
@@ -52,6 +53,20 @@ export default function ExercisesScreen() {
 
   const fetchExercises = useCallback(
     async (pageToFetch: number, query: string, mode: 'initial' | 'refresh' | 'append') => {
+      const trimmedQuery = query.trim();
+      // Jeśli użytkownik wpisał 1 lub 2 znaki, nie wysyłamy ciężkiego zapytania
+      if (trimmedQuery.length > 0 && trimmedQuery.length < 3) {
+        return;
+      }
+
+      // Przerywamy poprzednie zapytanie tylko przy nowym wyszukiwaniu lub odświeżaniu
+      if (mode === 'initial' || mode === 'refresh') {
+        if (abortControllerRef.current) {
+          abortControllerRef.current.abort();
+        }
+        abortControllerRef.current = new AbortController();
+      }
+
       if (mode === 'initial') setIsLoading(true);
       if (mode === 'refresh') setIsRefreshing(true);
       if (mode === 'append') setIsLoadingMore(true);
@@ -62,8 +77,9 @@ export default function ExercisesScreen() {
           params: {
             page: pageToFetch,
             limit: PAGE_SIZE,
-            search: query.trim() || undefined,
+            search: trimmedQuery || undefined,
           },
+          signal: abortControllerRef.current?.signal,
         });
 
         const newItems = response.data;
@@ -79,12 +95,14 @@ export default function ExercisesScreen() {
           setExercises(newItems);
         }
       } catch (err: any) {
-        console.error('Błąd pobierania bazy ćwiczeń:', err);
-        const msg =
-          err.response?.data?.error ||
-          err.response?.data?.message ||
-          'Nie udało się pobrać ćwiczeń.';
-        setError(msg);
+        if (err?.name !== 'CanceledError' && err?.code !== 'ERR_CANCELED') {
+          console.error('Błąd pobierania bazy ćwiczeń:', err);
+          const msg =
+            err.response?.data?.error ||
+            err.response?.data?.message ||
+            'Nie udało się pobrać ćwiczeń.';
+          setError(msg);
+        }
       } finally {
         setIsLoading(false);
         setIsRefreshing(false);
@@ -107,7 +125,7 @@ export default function ExercisesScreen() {
   };
 
   const handleLoadMore = () => {
-    if (!isLoading && !isLoadingMore && !isRefreshing && hasMore) {
+    if (!isLoading && !isLoadingMore && !isRefreshing && hasMore && exercises.length >= PAGE_SIZE) {
       const nextPage = page + 1;
       setPage(nextPage);
       fetchExercises(nextPage, debouncedQuery, 'append');
@@ -200,14 +218,16 @@ export default function ExercisesScreen() {
             onChangeText={setSearchQuery}
             autoCorrect={false}
           />
-          {searchQuery.length > 0 && (
+          {isLoading || (searchQuery.trim().length >= 3 && searchQuery !== debouncedQuery) ? (
+            <ActivityIndicator size="small" color="#3B82F6" style={{ marginRight: 4 }} />
+          ) : searchQuery.length > 0 ? (
             <TouchableOpacity onPress={() => setSearchQuery('')} style={styles.clearButton}>
               <Ionicons name="close-circle" size={18} color="#9CA3AF" />
             </TouchableOpacity>
-          )}
+          ) : null}
         </View>
 
-        {isLoading ? (
+        {isLoading || (searchQuery.trim().length >= 3 && searchQuery !== debouncedQuery) ? (
           <View style={styles.centerContainer}>
             <ActivityIndicator size="large" color="#3B82F6" />
           </View>

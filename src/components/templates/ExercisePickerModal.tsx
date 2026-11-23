@@ -33,29 +33,45 @@ export default function ExercisePickerModal({ visible, onClose, onAddExercises }
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
 
-  // Debounce search
+  // Debounce search (400ms)
   useEffect(() => {
     const timer = setTimeout(() => {
       setDebouncedQuery(searchQuery);
-    }, 300);
+    }, 400);
     return () => clearTimeout(timer);
   }, [searchQuery]);
 
-  // Reset when modal opens
+  // Reset stanu przy otwieraniu modala
   useEffect(() => {
     if (visible) {
       setSelectedExercisesMap({});
       setSearchQuery('');
       setDebouncedQuery('');
+      setPage(1);
+      setHasMore(true);
     }
   }, [visible]);
 
   const fetchExercises = useCallback(
     async (targetPage: number, query: string, mode: 'init' | 'more' = 'init') => {
+      const trimmedQuery = query.trim();
+
+      // Jeśli wpisano 1-2 znaki, nie wysyłamy zapytania
+      if (trimmedQuery.length > 0 && trimmedQuery.length < 3) {
+        return;
+      }
+
+      // Przerywamy poprzednie zapytanie tylko przy nowej inicjalizacji (mode === 'init')
       if (mode === 'init') {
+        if (abortControllerRef.current) {
+          abortControllerRef.current.abort();
+        }
+        abortControllerRef.current = new AbortController();
         setIsLoading(true);
       } else {
+        // Nie pozwalamy na doczytywanie stron w trakcie trwania ładowania początkowego
         setIsLoadingMore(true);
       }
       setError(null);
@@ -63,10 +79,11 @@ export default function ExercisePickerModal({ visible, onClose, onAddExercises }
       try {
         const response = await apiClient.get<Exercise[]>('/exercises', {
           params: {
-            search: query.trim() || undefined,
+            search: trimmedQuery || undefined,
             page: targetPage,
             limit: PAGE_SIZE,
           },
+          signal: abortControllerRef.current?.signal,
         });
 
         const data = response.data || [];
@@ -87,30 +104,30 @@ export default function ExercisePickerModal({ visible, onClose, onAddExercises }
         setHasMore(newItems.length >= PAGE_SIZE);
         setPage(targetPage);
       } catch (err: any) {
-        console.error('Błąd pobierania ćwiczeń:', err);
-        setError('Nie udało się pobrać ćwiczeń.');
+        if (err?.name !== 'CanceledError' && err?.code !== 'ERR_CANCELED') {
+          console.error('Błąd pobierania ćwiczeń:', err);
+          setError('Nie udało się pobrać ćwiczeń.');
+        }
       } finally {
-        setIsLoading(false);
-        setIsLoadingMore(false);
+        if (mode === 'init') {
+          setIsLoading(false);
+        } else {
+          setIsLoadingMore(false);
+        }
       }
     },
     []
   );
 
-  const isFirstMount = useRef(true);
   useEffect(() => {
     if (!visible) return;
-    if (isFirstMount.current) {
-      isFirstMount.current = false;
-      fetchExercises(1, debouncedQuery, 'init');
-      return;
-    }
     setPage(1);
     fetchExercises(1, debouncedQuery, 'init');
   }, [debouncedQuery, visible, fetchExercises]);
 
   const handleEndReached = () => {
-    if (!isLoading && !isLoadingMore && hasMore) {
+    // Blokujemy doczytywanie kolejnych stron, jeśli trwa wyszukiwanie lub skończyły się wyniki
+    if (!isLoading && !isLoadingMore && hasMore && exercises.length >= PAGE_SIZE) {
       fetchExercises(page + 1, debouncedQuery, 'more');
     }
   };
@@ -158,14 +175,16 @@ export default function ExercisePickerModal({ visible, onClose, onAddExercises }
             onChangeText={setSearchQuery}
             autoCorrect={false}
           />
-          {searchQuery.length > 0 && (
+          {isLoading || (searchQuery.trim().length >= 3 && searchQuery !== debouncedQuery) ? (
+            <ActivityIndicator size="small" color="#3B82F6" style={{ marginRight: 4 }} />
+          ) : searchQuery.length > 0 ? (
             <TouchableOpacity onPress={() => setSearchQuery('')} style={styles.clearBtn}>
               <Ionicons name="close-circle" size={18} color="#9CA3AF" />
             </TouchableOpacity>
-          )}
+          ) : null}
         </View>
 
-        {isLoading ? (
+        {isLoading || (searchQuery.trim().length >= 3 && searchQuery !== debouncedQuery) ? (
           <View style={styles.centerContainer}>
             <ActivityIndicator size="large" color="#3B82F6" />
           </View>

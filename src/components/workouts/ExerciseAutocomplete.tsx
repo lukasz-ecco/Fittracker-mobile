@@ -26,23 +26,24 @@ export default function ExerciseAutocomplete({ onSelectExercise, disabled }: Pro
   const [isLoading, setIsLoading] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
 
-  // Debounce search query
+  // Debounce search query (zwiększony do 400ms dla redukcji liczby zapytań)
   useEffect(() => {
     const timer = setTimeout(() => {
       setDebouncedQuery(query.trim());
-    }, 250);
+    }, 400);
     return () => clearTimeout(timer);
   }, [query]);
 
-  // Fetch search results
+  // Fetch search results (dopiero od minimum 3 znaków z przerywaniem wiszących żądań)
   useEffect(() => {
-    let isCancelled = false;
-
-    if (!debouncedQuery) {
+    if (!debouncedQuery || debouncedQuery.length < 3) {
       setResults([]);
       setIsLoading(false);
+      setIsOpen(false);
       return;
     }
+
+    const abortController = new AbortController();
 
     const search = async () => {
       setIsLoading(true);
@@ -52,23 +53,22 @@ export default function ExerciseAutocomplete({ onSelectExercise, disabled }: Pro
             search: debouncedQuery,
             limit: 20,
           },
+          signal: abortController.signal,
         });
 
-        if (!isCancelled) {
-          const data = response.data || [];
-          const items: Exercise[] = Array.isArray(data)
-            ? data
-            : (data as any)?.['hydra:member'] || [];
-          setResults(items);
-          setIsOpen(true);
-        }
-      } catch (err) {
-        if (!isCancelled) {
+        const data = response.data || [];
+        const items: Exercise[] = Array.isArray(data)
+          ? data
+          : (data as any)?.['hydra:member'] || [];
+        setResults(items);
+        setIsOpen(true);
+      } catch (err: any) {
+        if (err?.name !== 'CanceledError' && err?.code !== 'ERR_CANCELED') {
           console.error('Błąd wyszukiwania ćwiczeń:', err);
           setResults([]);
         }
       } finally {
-        if (!isCancelled) {
+        if (!abortController.signal.aborted) {
           setIsLoading(false);
         }
       }
@@ -77,7 +77,7 @@ export default function ExerciseAutocomplete({ onSelectExercise, disabled }: Pro
     search();
 
     return () => {
-      isCancelled = true;
+      abortController.abort();
     };
   }, [debouncedQuery]);
 
@@ -103,7 +103,7 @@ export default function ExerciseAutocomplete({ onSelectExercise, disabled }: Pro
         <Ionicons name="search" size={20} color="#9CA3AF" style={styles.searchIcon} />
         <TextInput
           style={styles.input}
-          placeholder="Wyszukaj i dodaj ćwiczenie..."
+          placeholder="Wyszukaj i dodaj ćwiczenie (min. 3 znaki)..."
           placeholderTextColor="#6B7280"
           value={query}
           onChangeText={(text) => {

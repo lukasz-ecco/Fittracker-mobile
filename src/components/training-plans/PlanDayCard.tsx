@@ -7,6 +7,7 @@ import { CustomButton } from '../ui/CustomButton';
 import { Badge } from '../ui/Badge';
 import { FullWorkout } from '../../types/workout';
 import { ActivityType, ACTIVITY_LABELS, ACTIVITY_ICONS, PlanDay } from '../../types/trainingPlan';
+import ProgressionBadge from './ProgressionBadge';
 
 interface Props {
   day?: PlanDay;
@@ -14,9 +15,17 @@ interface Props {
   dayIndex: number;
   isReadOnly?: boolean;
   onEdit?: (item: any) => void;
+  onConfigureProgression?: (exercise: any) => void;
 }
 
-export default function PlanDayCard({ day, workout, dayIndex, isReadOnly, onEdit }: Props) {
+export default function PlanDayCard({
+  day,
+  workout,
+  dayIndex,
+  isReadOnly,
+  onEdit,
+  onConfigureProgression,
+}: Props) {
   const router = useRouter();
   const [isExpanded, setIsExpanded] = useState(false);
   const currentDay = day || workout;
@@ -157,6 +166,14 @@ export default function PlanDayCard({ day, workout, dayIndex, isReadOnly, onEdit
                   <Text style={styles.exerciseSetsInfo}>
                     {sets.length} serii
                   </Text>
+                  {onConfigureProgression ? (
+                    <View style={{ marginLeft: 8 }}>
+                      <ProgressionBadge
+                        progression={we.progression}
+                        onPress={() => onConfigureProgression(we)}
+                      />
+                    </View>
+                  ) : null}
                 </View>
               );
             }

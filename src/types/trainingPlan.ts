@@ -1,4 +1,5 @@
 import { Exercise } from './workout';
+import { PlanExerciseProgression } from './progression';
 
 export interface PlanUserSummary {
   id: number;
@@ -57,6 +58,7 @@ export interface PlanDayExercise {
   orderIndex: number;
   notes: string | null;
   sets: PlanDayExerciseSet[];
+  progression?: PlanExerciseProgression | null;
 }
 
 export interface PlanDay {
