@@ -23,7 +23,7 @@ import PlanWorkoutRecommendationCard from '../../../components/workouts/PlanWork
 import { useNewWorkout } from '../../../hooks/useNewWorkout';
 import { useWorkoutTemplates } from '../../../hooks/useWorkoutTemplates';
 import { usePlanWorkoutLauncher } from '../../../hooks/usePlanWorkoutLauncher';
-import { FullWorkout } from '../../../types/workout';
+import { PlanDay } from '../../../types/trainingPlan';
 
 export default function NewWorkoutScreen() {
   const router = useRouter();
@@ -57,22 +57,22 @@ export default function NewWorkoutScreen() {
 
   const handleOpenTemplatePicker = () => setIsTemplatePickerVisible(true);
 
-  const handleLoadPlanWorkoutToDraft = (planWorkout: FullWorkout) => {
+  const handleLoadPlanWorkoutToDraft = (planWorkout: PlanDay) => {
     setName(planWorkout.name);
     if (planWorkout.description) {
       setDescription(planWorkout.description);
     }
-    if (planWorkout.workoutExercises && planWorkout.workoutExercises.length > 0) {
+    if (planWorkout.exercises && planWorkout.exercises.length > 0) {
       handleImportTemplate({
         id: planWorkout.id,
         name: planWorkout.name,
         description: planWorkout.description,
-        exercises: planWorkout.workoutExercises.map((we, idx) => ({
+        exercises: planWorkout.exercises.map((we, idx) => ({
           id: we.id || idx,
           exercise: we.exercise,
           orderIndex: we.orderIndex || idx + 1,
           notes: we.notes || undefined,
-          sets: (we.workoutExerciseSets || []).map((s, sIdx) => ({
+          sets: (we.sets || []).map((s, sIdx) => ({
             id: s.id || sIdx,
             setNumber: s.setNumber || sIdx + 1,
             reps: s.reps || 8,

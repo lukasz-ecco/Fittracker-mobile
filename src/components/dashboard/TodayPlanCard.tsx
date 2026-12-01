@@ -46,7 +46,7 @@ export const TodayPlanCard: React.FC<TodayPlanCardProps> = ({ planData }) => {
   const { status, reason, recommendedWorkout, plan } = planData;
   const isRest = recommendedWorkout?.isRestDay;
   const activityType = recommendedWorkout?.activityType;
-  const exercisesCount = recommendedWorkout?.workoutExercises?.length || 0;
+  const exercisesCount = recommendedWorkout?.exercises?.length || 0;
 
   const isOverdue = status === 'OVERDUE';
   const isToday = status === 'TODAY';

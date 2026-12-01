@@ -11,15 +11,15 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { Badge } from '../ui/Badge';
 import { CustomButton } from '../ui/CustomButton';
-import { FullWorkout } from '../../types/workout';
+import { PlanDay } from '../../types/trainingPlan';
 
 interface Props {
   visible: boolean;
   planName: string;
-  workouts: FullWorkout[];
+  workouts: PlanDay[];
   onClose: () => void;
   onStartWorkout: (workoutId: number) => void;
-  onLoadToDraft?: (workout: FullWorkout) => void;
+  onLoadToDraft?: (workout: PlanDay) => void;
   isStarting?: boolean;
 }
 
@@ -58,7 +58,7 @@ export default function PlanWorkoutPickerModal({
           <ScrollView contentContainerStyle={styles.listContent}>
             {workouts.map((w, idx) => {
               const dayNum = w.dayNumber || idx + 1;
-              const exCount = w.workoutExercises?.length || 0;
+              const exCount = w.exercises?.length || 0;
 
               return (
                 <View key={w.id || idx} style={styles.workoutItem}>
@@ -76,10 +76,10 @@ export default function PlanWorkoutPickerModal({
                   </View>
 
                   {/* Ćwiczenia w podglądzie */}
-                  {w.workoutExercises && w.workoutExercises.length > 0 && (
+                  {w.exercises && w.exercises.length > 0 && (
                     <View style={styles.exercisePreview}>
                       <Text style={styles.exerciseListText} numberOfLines={2}>
-                        {w.workoutExercises.map((we) => we.exercise.name).join(' • ')}
+                        {w.exercises.map((we) => we.exercise.name).join(' • ')}
                       </Text>
                     </View>
                   )}

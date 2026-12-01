@@ -4,14 +4,13 @@ import { Ionicons } from '@expo/vector-icons';
 import { Card } from '../ui/Card';
 import { Badge } from '../ui/Badge';
 import { CustomButton } from '../ui/CustomButton';
-import { PlanRecommendationResponse } from '../../types/trainingPlan';
-import { FullWorkout } from '../../types/workout';
+import { PlanDay, PlanRecommendationResponse } from '../../types/trainingPlan';
 import PlanWorkoutPickerModal from './PlanWorkoutPickerModal';
 
 interface Props {
   recommendation: PlanRecommendationResponse;
   onStartWorkout: (workoutId: number) => void;
-  onLoadToDraft?: (workout: FullWorkout) => void;
+  onLoadToDraft?: (workout: PlanDay) => void;
   isStarting?: boolean;
 }
 
@@ -44,7 +43,7 @@ export default function PlanWorkoutRecommendationCard({
     ? 'Dzisiejszy trening'
     : 'Kolejny w cyklu';
 
-  const exercises = recommendedWorkout.workoutExercises || [];
+  const exercises = recommendedWorkout.exercises || [];
 
   return (
     <Card
@@ -101,7 +100,7 @@ export default function PlanWorkoutRecommendationCard({
                 {we.exercise.name}
               </Text>
               <Text style={styles.setsText}>
-                {we.workoutExerciseSets?.length || 0} serii
+                {we.sets?.length || 0} serii
               </Text>
             </View>
           ))}
