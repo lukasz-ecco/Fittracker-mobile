@@ -1,0 +1,40 @@
+name: API Contract Sync
+
+on:
+  # 1. Automatyczny sygnał przysłany z repozytorium FitTracker (backend)
+  repository_dispatch:
+    types: [api-updated]
+
+  # 2. Ręczny przycisk "Run workflow" w zakładce Actions na GitHubie
+  workflow_dispatch:
+
+jobs:
+  verify-compatibility:
+    name: Verify Mobile vs New API
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Print API trigger info
+        run: |
+          echo "Wyzwolono przez zdarzenie: ${{ github.event_name }}"
+          echo "Nowa wersja FitTracker API (SHA): ${{ github.event.client_payload.api_sha || 'uruchomienie ręczne' }}"
+
+      - name: Checkout mobile code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Expo TypeScript types
+        run: npx expo customize tsconfig.json
+        env:
+          EXPO_NO_TELEMETRY: '1'
+
+      - name: Run TypeScript check
+        run: npx tsc --noEmit
